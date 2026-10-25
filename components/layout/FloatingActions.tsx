@@ -22,20 +22,29 @@ export default function FloatingActions() {
   const [cartChomp, setCartChomp] = useState(false);
   const [badgeBouncing, setBadgeBouncing] = useState(false);
   const [slidePanelOpen, setSlidePanelOpen] = useState(false);
-  const [isMobileHero, setIsMobileHero] = useState(pathname === "/");
+  const [isHero, setIsHero] = useState(pathname === "/");
 
-  // On mobile view only: hide WhatsApp and Cart floating buttons while in the top entry hero section of the home page
+  // Hide WhatsApp and Cart floating buttons while in the top entry hero section of the home page
   useEffect(() => {
     if (pathname !== "/") {
-      setIsMobileHero(false);
+      setIsHero(false);
       return;
     }
 
     const checkHeroScroll = () => {
-      // Hide buttons when within the top hero entry section (< 280px) on mobile
-      const inHero = window.scrollY < 280;
-      setIsMobileHero(inHero);
-      if (inHero && window.innerWidth < 768) {
+      const heroEl = document.getElementById("hero-section");
+      let inHero = false;
+      if (heroEl) {
+        const rect = heroEl.getBoundingClientRect();
+        // Hide while the hero section covers the top view
+        inHero = rect.bottom > 220;
+      } else {
+        const threshold = window.innerWidth >= 768 ? 450 : 280;
+        inHero = window.scrollY < threshold;
+      }
+
+      setIsHero(inHero);
+      if (inHero) {
         setCartOpen(false);
         setWaOpen(false);
       }
@@ -43,12 +52,17 @@ export default function FloatingActions() {
 
     checkHeroScroll();
     window.addEventListener("scroll", checkHeroScroll, { passive: true });
-    return () => window.removeEventListener("scroll", checkHeroScroll);
+    window.addEventListener("resize", checkHeroScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", checkHeroScroll);
+      window.removeEventListener("resize", checkHeroScroll);
+    };
   }, [pathname]);
 
   const cartBtnRef = useRef<HTMLButtonElement | null>(null);
   const waBtnRef = useRef<HTMLButtonElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const mobilePopupRef = useRef<HTMLDivElement | null>(null);
 
   // Listen for mobile slide panel (drawer / search modal) events
   useEffect(() => {
@@ -77,10 +91,15 @@ export default function FloatingActions() {
   // Close popups on click outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setCartOpen(false);
-        setWaOpen(false);
+      const target = event.target as Node;
+      if (
+        (containerRef.current && containerRef.current.contains(target)) ||
+        (mobilePopupRef.current && mobilePopupRef.current.contains(target))
+      ) {
+        return;
       }
+      setCartOpen(false);
+      setWaOpen(false);
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => {
@@ -303,6 +322,191 @@ export default function FloatingActions() {
 
   if (isHiddenRoute || slidePanelOpen) return null;
 
+  // Reusable WhatsApp Popup Content
+  const renderWaContent = () => (
+    <>
+      {/* Header */}
+      <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#F1E6DF]">
+        <h4 className="font-display font-bold text-xs text-[#1C0D0A] flex items-center gap-1.5">
+          <span className="material-symbols-outlined text-emerald-600 text-sm">chat</span>{" "}
+          WhatsApp & Mobile Support
+        </h4>
+        <button
+          onClick={() => setWaOpen(false)}
+          className="w-6 h-6 rounded-full bg-[#FAF5EE] hover:bg-[#F1E6DF] text-[#5C524E] flex items-center justify-center transition-colors"
+          aria-label="Close WhatsApp support"
+        >
+          <span className="material-symbols-outlined text-xs">close</span>
+        </button>
+      </div>
+
+      {/* Contacts list */}
+      <div className="space-y-2">
+        {CONTACTS.map((c) => (
+          <a
+            key={c.phone}
+            href={`https://wa.me/${c.phone}?text=${encodeURIComponent(
+              "Hi! I want to place an order or inquire with Lollipop Cake Shop."
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-emerald-50 border border-emerald-100/60 hover:border-emerald-300 transition-all group"
+          >
+            <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 group-hover:scale-110 transition-transform shadow-sm">
+              <span className="material-symbols-outlined text-sm">call</span>
+            </div>
+            <div className="flex-grow min-w-0">
+              <span className="block text-xs font-bold text-[#1C0D0A] group-hover:text-emerald-700 transition-colors truncate">
+                {c.name}
+              </span>
+              <span className="block text-[11px] text-[#5C524E] font-medium">{c.display}</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </>
+  );
+
+  // Reusable Cart Popup Content
+  const renderCartContent = () => (
+    <>
+      {/* Header */}
+      <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#F1E6DF]">
+        <div className="flex items-center gap-2">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#E91E63] animate-pulse" />
+          <h3 className="font-display font-bold text-sm text-[#1C0D0A]">
+            Your Sweet Cart ({itemCount})
+          </h3>
+        </div>
+        <button
+          onClick={() => setCartOpen(false)}
+          className="w-7 h-7 rounded-full bg-[#FAF5EE] hover:bg-[#F1E6DF] text-[#5C524E] flex items-center justify-center transition-colors"
+          aria-label="Close cart popup"
+        >
+          <span className="material-symbols-outlined text-base">close</span>
+        </button>
+      </div>
+
+      {/* Empty State */}
+      {items.length === 0 ? (
+        <div className="py-8 text-center text-[#5C524E]">
+          <span className="material-symbols-outlined text-4xl text-[#E6C184] mb-2 block animate-bounce">
+            shopping_bag
+          </span>
+          <p className="text-xs font-semibold">Your cart is currently empty.</p>
+          <p className="text-[11px] text-[#A89F91] mt-1">
+            Discover our freshly baked delights!
+          </p>
+        </div>
+      ) : (
+        /* Items List */
+        <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+          {items.map((item) => (
+            <div
+              key={`${item.id}-${item.weight}-${item.eggPreference}`}
+              className="flex items-center gap-3 p-2 rounded-xl bg-[#FAF5EE]/70 border border-[#F1E6DF] hover:border-[#E6C184] transition-all"
+            >
+              {/* Item Image */}
+              <div className="w-12 h-12 rounded-lg overflow-hidden bg-white border border-[#F1E6DF] flex-shrink-0 flex items-center justify-center">
+                {item.image ? (
+                  <img
+                    src={item.image}
+                    alt={item.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="material-symbols-outlined text-xl text-[#962854]">
+                    cake
+                  </span>
+                )}
+              </div>
+
+              {/* Details */}
+              <div className="flex-grow min-w-0">
+                <h4 className="text-xs font-bold text-[#1C0D0A] truncate">{item.name}</h4>
+                <div className="flex items-center gap-1.5 text-[10px] text-[#7A6B72]">
+                  <span>{item.weight}</span>
+                  {item.eggPreference && (
+                    <span
+                      className={`font-semibold ${
+                        item.eggPreference === "eggless" ? "text-emerald-700" : "text-amber-700"
+                      }`}
+                    >
+                      • {item.eggPreference === "eggless" ? "Eggless" : "With Egg"}
+                    </span>
+                  )}
+                  {item.offer && (
+                    <span className="text-[#962854] font-bold truncate">
+                      • {item.offer}
+                    </span>
+                  )}
+                </div>
+                {item.cakeMessage && (
+                  <p className="text-[10px] text-[#962854] italic truncate">
+                    "{item.cakeMessage}"
+                  </p>
+                )}
+                <p className="text-xs font-extrabold text-[#962854] mt-0.5">
+                  ₹{(item.price * item.quantity).toFixed(2)}
+                </p>
+              </div>
+
+              {/* Quantity Controls */}
+              <div className="flex items-center gap-1 bg-white border border-[#E6C184] rounded-lg p-0.5">
+                <button
+                  onClick={() => updateQuantity(item.id, item.weight, item.quantity - 1)}
+                  className="w-5 h-5 flex items-center justify-center rounded hover:bg-[#FAF5EE] text-xs font-bold text-[#1C0D0A]"
+                  aria-label="Decrease quantity"
+                >
+                  -
+                </button>
+                <span className="text-xs font-black px-1 min-w-[14px] text-center">
+                  {item.quantity}
+                </span>
+                <button
+                  onClick={() => updateQuantity(item.id, item.weight, item.quantity + 1)}
+                  className="w-5 h-5 flex items-center justify-center rounded hover:bg-[#FAF5EE] text-xs font-bold text-[#1C0D0A]"
+                  aria-label="Increase quantity"
+                >
+                  +
+                </button>
+              </div>
+
+              {/* Remove */}
+              <button
+                onClick={() => removeItem(item.id, item.weight)}
+                className="text-[#A89F91] hover:text-red-500 transition-colors p-1"
+                aria-label="Remove item"
+              >
+                <span className="material-symbols-outlined text-sm">delete</span>
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Footer Summary & Checkout Button */}
+      {items.length > 0 && (
+        <div className="pt-3 mt-3 border-t border-[#F1E6DF]">
+          <div className="flex items-center justify-between mb-3 text-xs">
+            <span className="font-semibold text-[#5C524E]">Subtotal:</span>
+            <span className="font-bold text-sm text-[#1C0D0A]">
+              ₹{summary.subtotal.toFixed(2)}
+            </span>
+          </div>
+          <Link
+            href="/cart"
+            onClick={() => setCartOpen(false)}
+            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#962854] to-[#2A082C] text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md hover:shadow-lg transition-all active:scale-98"
+          >
+            <span>View Full Cart & Checkout</span>
+            <span className="material-symbols-outlined text-sm">arrow_forward</span>
+          </Link>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <>
       {/* Mobile Backdrop Overlay to dismiss on tap */}
@@ -317,13 +521,49 @@ export default function FloatingActions() {
         />
       )}
 
+      {/* =========================================================================
+          MOBILE POPUPS
+          Positioned directly in viewport to guarantee full width and prevent
+          any parent container squishing.
+          ========================================================================= */}
+      <div ref={mobilePopupRef} className="sm:hidden">
+        {/* Mobile WhatsApp Popup (Positioned above floating dock icons) */}
+        {waOpen && (
+          <div
+            id="wa-contact-popup"
+            className="fixed left-3.5 right-3.5 bottom-[168px] max-w-sm mx-auto max-h-[calc(100vh-190px)] overflow-y-auto bg-white rounded-2xl p-4 border border-[#E6C184] shadow-2xl z-50 transition-all duration-300"
+            style={{
+              boxShadow: "0 18px 45px rgba(27, 94, 32, 0.22), 0 0 25px rgba(212, 175, 55, 0.18)",
+            }}
+          >
+            {renderWaContent()}
+          </div>
+        )}
+
+        {/* Mobile Cart Popup (Positioned above floating dock icons) */}
+        {cartOpen && (
+          <div
+            id="cart-floating-popup"
+            className="fixed left-3.5 right-3.5 bottom-[168px] max-w-sm mx-auto max-h-[calc(100vh-190px)] flex flex-col bg-white rounded-2xl p-4 border border-[#E6C184] shadow-2xl z-50 transition-all duration-300"
+            style={{
+              boxShadow: "0 18px 45px rgba(42, 8, 44, 0.24), 0 0 25px rgba(212, 175, 55, 0.18)",
+            }}
+          >
+            {renderCartContent()}
+          </div>
+        )}
+      </div>
+
+      {/* =========================================================================
+          FLOATING ACTIONS DOCK (Candy Cart & WhatsApp)
+          ========================================================================= */}
       <div
         ref={containerRef}
         id="floating-actions-dock"
-        className={`fixed bottom-5 right-3.5 sm:right-6 sm:bottom-6 z-50 flex flex-col items-center gap-3.5 select-none pointer-events-auto transition-all duration-300 ${
-          isMobileHero
-            ? "max-md:opacity-0 max-md:invisible max-md:pointer-events-none max-md:translate-y-6"
-            : "max-md:opacity-100 max-md:visible max-md:pointer-events-auto max-md:translate-y-0"
+        className={`fixed bottom-5 right-3.5 sm:right-6 sm:bottom-6 z-50 flex flex-col items-center gap-3.5 select-none transition-all duration-300 ${
+          isHero
+            ? "opacity-0 invisible pointer-events-none translate-y-6"
+            : "opacity-100 visible pointer-events-auto"
         }`}
       >
         {/* =========================================================================
@@ -335,148 +575,16 @@ export default function FloatingActions() {
             Cart ({itemCount})
           </span>
 
-          {/* Mini Cart Popup Drawer */}
+          {/* Mini Cart Popup Drawer (Desktop View) */}
           {cartOpen && (
             <div
-              id="cart-floating-popup"
-              className="fixed inset-x-3 bottom-24 sm:absolute sm:inset-x-auto sm:right-[calc(100%+16px)] sm:bottom-0 w-auto sm:w-96 max-w-sm sm:max-w-none mx-auto sm:mx-0 max-h-[75vh] flex flex-col bg-white rounded-2xl p-4 border border-[#E6C184] shadow-2xl z-50 transition-all duration-300"
+              id="cart-floating-popup-desktop"
+              className="hidden sm:flex sm:absolute sm:right-[calc(100%+16px)] sm:bottom-0 sm:w-96 max-h-[75vh] flex-col bg-white rounded-2xl p-4 border border-[#E6C184] shadow-2xl z-50 transition-all duration-300"
               style={{
                 boxShadow: "0 18px 45px rgba(42, 8, 44, 0.24), 0 0 25px rgba(212, 175, 55, 0.18)",
               }}
             >
-              {/* Header */}
-              <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#F1E6DF]">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#E91E63] animate-pulse" />
-                  <h3 className="font-display font-bold text-sm text-[#1C0D0A]">
-                    Your Sweet Cart ({itemCount})
-                  </h3>
-                </div>
-                <button
-                  onClick={() => setCartOpen(false)}
-                  className="w-7 h-7 rounded-full bg-[#FAF5EE] hover:bg-[#F1E6DF] text-[#5C524E] flex items-center justify-center transition-colors"
-                  aria-label="Close cart popup"
-                >
-                  <span className="material-symbols-outlined text-base">close</span>
-                </button>
-              </div>
-
-              {/* Empty State */}
-              {items.length === 0 ? (
-                <div className="py-8 text-center text-[#5C524E]">
-                  <span className="material-symbols-outlined text-4xl text-[#E6C184] mb-2 block animate-bounce">
-                    shopping_bag
-                  </span>
-                  <p className="text-xs font-semibold">Your cart is currently empty.</p>
-                  <p className="text-[11px] text-[#A89F91] mt-1">
-                    Discover our freshly baked delights!
-                  </p>
-                </div>
-              ) : (
-                /* Items List */
-                <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
-                  {items.map((item) => (
-                    <div
-                      key={`${item.id}-${item.weight}-${item.eggPreference}`}
-                      className="flex items-center gap-3 p-2 rounded-xl bg-[#FAF5EE]/70 border border-[#F1E6DF] hover:border-[#E6C184] transition-all"
-                    >
-                      {/* Item Image */}
-                      <div className="w-12 h-12 rounded-lg overflow-hidden bg-white border border-[#F1E6DF] flex-shrink-0 flex items-center justify-center">
-                        {item.image ? (
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <span className="material-symbols-outlined text-xl text-[#962854]">
-                            cake
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Details */}
-                      <div className="flex-grow min-w-0">
-                        <h4 className="text-xs font-bold text-[#1C0D0A] truncate">{item.name}</h4>
-                        <div className="flex items-center gap-1.5 text-[10px] text-[#7A6B72]">
-                          <span>{item.weight}</span>
-                          {item.eggPreference && (
-                            <span
-                              className={`font-semibold ${item.eggPreference === "eggless" ? "text-emerald-700" : "text-amber-700"
-                                }`}
-                            >
-                              • {item.eggPreference === "eggless" ? "Eggless" : "With Egg"}
-                            </span>
-                          )}
-                          {item.offer && (
-                            <span className="text-[#962854] font-bold truncate">
-                              • {item.offer}
-                            </span>
-                          )}
-                        </div>
-                        {item.cakeMessage && (
-                          <p className="text-[10px] text-[#962854] italic truncate">
-                            "{item.cakeMessage}"
-                          </p>
-                        )}
-                        <p className="text-xs font-extrabold text-[#962854] mt-0.5">
-                          ₹{(item.price * item.quantity).toFixed(2)}
-                        </p>
-                      </div>
-
-                      {/* Quantity Controls */}
-                      <div className="flex items-center gap-1 bg-white border border-[#E6C184] rounded-lg p-0.5">
-                        <button
-                          onClick={() => updateQuantity(item.id, item.weight, item.quantity - 1)}
-                          className="w-5 h-5 flex items-center justify-center rounded hover:bg-[#FAF5EE] text-xs font-bold text-[#1C0D0A]"
-                          aria-label="Decrease quantity"
-                        >
-                          -
-                        </button>
-                        <span className="text-xs font-black px-1 min-w-[14px] text-center">
-                          {item.quantity}
-                        </span>
-                        <button
-                          onClick={() => updateQuantity(item.id, item.weight, item.quantity + 1)}
-                          className="w-5 h-5 flex items-center justify-center rounded hover:bg-[#FAF5EE] text-xs font-bold text-[#1C0D0A]"
-                          aria-label="Increase quantity"
-                        >
-                          +
-                        </button>
-                      </div>
-
-                      {/* Remove */}
-                      <button
-                        onClick={() => removeItem(item.id, item.weight)}
-                        className="text-[#A89F91] hover:text-red-500 transition-colors p-1"
-                        aria-label="Remove item"
-                      >
-                        <span className="material-symbols-outlined text-sm">delete</span>
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Footer Summary & Checkout Button */}
-              {items.length > 0 && (
-                <div className="pt-3 mt-3 border-t border-[#F1E6DF]">
-                  <div className="flex items-center justify-between mb-3 text-xs">
-                    <span className="font-semibold text-[#5C524E]">Subtotal:</span>
-                    <span className="font-bold text-sm text-[#1C0D0A]">
-                      ₹{summary.subtotal.toFixed(2)}
-                    </span>
-                  </div>
-                  <Link
-                    href="/cart"
-                    onClick={() => setCartOpen(false)}
-                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#962854] to-[#2A082C] text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md hover:shadow-lg transition-all active:scale-98"
-                  >
-                    <span>View Full Cart & Checkout</span>
-                    <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                  </Link>
-                </div>
-              )}
+              {renderCartContent()}
             </div>
           )}
 
@@ -496,8 +604,9 @@ export default function FloatingActions() {
             <img
               src="/images/floating-cart-candy.png"
               alt="Shopping Cart"
-              className={`w-full h-full object-contain filter drop-shadow-[0_8px_16px_rgba(233,30,99,0.35)] transition-transform duration-300 group-hover:scale-108 ${cartChomp ? "candy-cart-chomp" : "candy-float-a"
-                }`}
+              className={`w-full h-full object-contain filter drop-shadow-[0_8px_16px_rgba(233,30,99,0.35)] transition-transform duration-300 group-hover:scale-108 ${
+                cartChomp ? "candy-cart-chomp" : "candy-float-a"
+              }`}
             />
 
             {/* Red Circular Notification Badge with Item Count */}
@@ -514,62 +623,24 @@ export default function FloatingActions() {
         </div>
 
         {/* =========================================================================
-          2. BOTTOM BUTTON: GREEN CANDY WHATSAPP
-          ========================================================================= */}
+            2. BOTTOM BUTTON: GREEN CANDY WHATSAPP
+            ========================================================================= */}
         <div className="relative group flex items-center justify-center">
           {/* Subtle Hover Tooltip on Desktop */}
           <span className="hidden md:block absolute right-[calc(100%+14px)] opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap bg-[#1C0D0A]/95 text-white text-xs font-bold py-1.5 px-3 rounded-full shadow-lg border border-[#E6C184]/40 z-30">
             Chat & Order
           </span>
 
-          {/* WhatsApp Contacts Popup */}
+          {/* WhatsApp Contacts Popup (Desktop View) */}
           {waOpen && (
             <div
-              id="wa-contact-popup"
-              className="fixed inset-x-3 bottom-24 sm:absolute sm:inset-x-auto sm:right-[calc(100%+16px)] sm:bottom-0 w-auto sm:w-80 max-w-sm sm:max-w-none mx-auto sm:mx-0 bg-white rounded-2xl p-4 border border-[#E6C184] shadow-2xl z-50 transition-all duration-300"
+              id="wa-contact-popup-desktop"
+              className="hidden sm:block sm:absolute sm:right-[calc(100%+16px)] sm:bottom-0 sm:w-80 bg-white rounded-2xl p-4 border border-[#E6C184] shadow-2xl z-50 transition-all duration-300"
               style={{
                 boxShadow: "0 18px 45px rgba(27, 94, 32, 0.22), 0 0 25px rgba(212, 175, 55, 0.18)",
               }}
             >
-              {/* Header */}
-              <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#F1E6DF]">
-                <h4 className="font-display font-bold text-xs text-[#1C0D0A] flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-emerald-600 text-sm">chat</span>{" "}
-                  WhatsApp & Mobile Support
-                </h4>
-                <button
-                  onClick={() => setWaOpen(false)}
-                  className="w-6 h-6 rounded-full bg-[#FAF5EE] hover:bg-[#F1E6DF] text-[#5C524E] flex items-center justify-center transition-colors"
-                  aria-label="Close WhatsApp support"
-                >
-                  <span className="material-symbols-outlined text-xs">close</span>
-                </button>
-              </div>
-
-              {/* Contacts list */}
-              <div className="space-y-2">
-                {CONTACTS.map((c) => (
-                  <a
-                    key={c.phone}
-                    href={`https://wa.me/${c.phone}?text=${encodeURIComponent(
-                      "Hi! I want to place an order or inquire with Lollipop Cake Shop."
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-emerald-50 border border-emerald-100/60 hover:border-emerald-300 transition-all group"
-                  >
-                    <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 group-hover:scale-110 transition-transform shadow-sm">
-                      <span className="material-symbols-outlined text-sm">call</span>
-                    </div>
-                    <div className="flex-grow min-w-0">
-                      <span className="block text-xs font-bold text-[#1C0D0A] group-hover:text-emerald-700 transition-colors truncate">
-                        {c.name}
-                      </span>
-                      <span className="block text-[11px] text-[#5C524E] font-medium">{c.display}</span>
-                    </div>
-                  </a>
-                ))}
-              </div>
+              {renderWaContent()}
             </div>
           )}
 

@@ -202,7 +202,10 @@ export default async function HomePage() {
       {/* ───────────────────────────────────────────────────────────────
          1. HERO SECTION
          ─────────────────────────────────────────────────────────────── */}
-      <section className="relative bg-gradient-to-b from-[#FAF3EC]/30 via-transparent to-[#FFF9F5]/25 py-10 lg:py-16 xl:py-20 lg:min-h-[calc(100vh-5rem)] lg:flex lg:flex-col lg:justify-center overflow-hidden">
+      <section
+        id="hero-section"
+        className="relative bg-gradient-to-b from-[#FAF3EC]/30 via-transparent to-[#FFF9F5]/25 py-10 lg:py-16 xl:py-20 lg:min-h-[calc(100vh-5rem)] lg:flex lg:flex-col lg:justify-center overflow-hidden"
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-8 xl:gap-12 items-center w-full">
           {/* Hero Left Content */}
           <div className="text-center lg:text-left space-y-6 lg:space-y-6 xl:space-y-7 z-10">
