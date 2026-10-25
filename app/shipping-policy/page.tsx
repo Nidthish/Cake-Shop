@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Shipping and Delivery Policy - Lollipop The Cake Shop",
   description:
     "Official shipping and delivery policy for fresh cake orders across Tiruchirappalli (Trichy), including time slots, fees, and handling protocols.",
+  alternates: {
+    canonical: `${SITE_URL}/shipping-policy`,
+  },
 };
 
 export default function ShippingPolicyPage() {

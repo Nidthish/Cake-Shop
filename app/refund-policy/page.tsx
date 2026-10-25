@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Refund and Cancellation Policy - Lollipop The Cake Shop",
   description:
     "Official refund, return, and cancellation policies for online cake orders placed on Lollipop The Cake Shop, Trichy via Razorpay.",
+  alternates: {
+    canonical: `${SITE_URL}/refund-policy`,
+  },
 };
 
 export default function RefundPolicyPage() {

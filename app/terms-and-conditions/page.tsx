@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Terms and Conditions - Lollipop The Cake Shop",
   description:
     "Official terms and conditions governing online cake orders, payments via Razorpay, and deliveries for Lollipop The Cake Shop, Trichy.",
+  alternates: {
+    canonical: `${SITE_URL}/terms-and-conditions`,
+  },
 };
 
 export default function TermsAndConditionsPage() {

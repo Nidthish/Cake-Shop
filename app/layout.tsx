@@ -57,9 +57,6 @@ export const metadata: Metadata = {
     "cake shop Sanjeevi Nagar Trichy",
     "cake shop Andar Veedhi Trichy",
   ],
-  alternates: {
-    canonical: SITE_URL,
-  },
   openGraph: {
     title: "LollipopCakeShop",
     description:
@@ -223,12 +220,6 @@ const bakerySchema = {
   paymentAccepted: "Cash, Credit Card, Debit Card, UPI, Net Banking",
   servesCuisine: ["Bakery", "Cakes", "Pastries", "Snacks", "Desserts"],
   hasMenu: `${SITE_URL}/cakes`,
-  aggregateRating: {
-    "@type": "AggregateRating",
-    ratingValue: "4.8",
-    reviewCount: "1280",
-    bestRating: "5",
-  },
   address: {
     "@type": "PostalAddress",
     streetAddress: "150, N Andar St, Townhall",

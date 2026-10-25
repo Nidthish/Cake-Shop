@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy Policy - Lollipop The Cake Shop",
   description:
     "Learn how Lollipop The Cake Shop collects, uses, and safeguards your personal data and payment information via Razorpay secure gateway.",
+  alternates: {
+    canonical: `${SITE_URL}/privacy-policy`,
+  },
 };
 
 export default function PrivacyPolicyPage() {
