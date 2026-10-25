@@ -123,42 +123,42 @@ export default function BranchSection() {
   const currentBranch = BRANCHES.find((b) => b.id === selectedBranchId) || BRANCHES[0];
 
   return (
-    <section className="bg-[#250527] text-white py-16 sm:py-24 scroll-mt-20 overflow-hidden" id="branches">
+    <section className="bg-[#250527] text-white py-10 sm:py-14 scroll-mt-20 overflow-hidden" id="branches">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div>
-          <h2 className="font-display font-bold text-3xl sm:text-5xl text-white">
+          <h2 className="font-display font-bold text-2xl sm:text-4xl text-white">
             Visit either of our two branches
           </h2>
-          <p className="text-[#D8C3B3] text-sm sm:text-base mt-3 max-w-xl">
+          <p className="text-[#D8C3B3] text-xs sm:text-sm mt-2 max-w-xl">
             Pick a branch below to see it on the interactive map, then get turn-by-turn directions in Google Maps.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 mt-7">
           {/* Branch List Cards */}
-          <ScrollReveal direction="left" distance={50} duration={850} className="lg:col-span-5 space-y-5">
+          <ScrollReveal direction="left" distance={50} duration={850} className="lg:col-span-5 space-y-3">
             {BRANCHES.map((b) => {
               const isSelected = b.id === selectedBranchId;
               return (
                 <div
                   key={b.id}
                   onClick={() => handleSelectBranch(b)}
-                  className={`p-6 rounded-2xl border-2 transition-all cursor-pointer ${
+                  className={`p-4 sm:p-4.5 rounded-[6px] border transition-all cursor-pointer ${
                     isSelected
-                      ? "border-[#E6C184] bg-[#2A082C] shadow-xl opacity-100 ring-2 ring-[#E6C184]/40"
-                      : "border-white/30 bg-white/5 opacity-85 hover:opacity-100 hover:border-[#E6C184]/70 hover:bg-white/10"
+                      ? "border-[#E6C184] bg-[#2A082C] shadow-lg opacity-100 ring-1 ring-[#E6C184]/50"
+                      : "border-white/20 bg-white/5 opacity-85 hover:opacity-100 hover:border-[#E6C184]/60 hover:bg-white/10"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-display font-bold text-xl sm:text-2xl text-white">
+                    <h3 className="font-display font-bold text-lg sm:text-xl text-white">
                       {b.name}
                     </h3>
                   </div>
-                  <p className="text-xs sm:text-sm text-[#D8C3B3] mt-2 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#D8C3B3] mt-1.5 leading-relaxed">
                     {b.address}
                   </p>
 
-                  <dl className="mt-4 text-xs sm:text-sm space-y-1.5 text-[#E5D2E7] pt-3 border-t border-white/20">
+                  <dl className="mt-3 text-xs sm:text-sm space-y-1 text-[#E5D2E7] pt-2.5 border-t border-white/20">
                     <div className="flex gap-2">
                       <dt className="font-bold text-white">Hours:</dt>
                       <dd>{b.hours}</dd>
@@ -181,7 +181,7 @@ export default function BranchSection() {
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="mt-5 inline-flex items-center gap-2 py-2.5 px-5 rounded-xl bg-white text-[#2A082C] font-bold text-xs hover:bg-[#E6C184] transition-colors shadow-md"
+                    className="mt-3.5 inline-flex items-center gap-2 py-2 px-4 !rounded-[4px] bg-white text-[#2A082C] font-bold text-xs hover:bg-[#E6C184] transition-colors !shadow-none border border-white/20 active:scale-95"
                   >
                     <span>Open in Google Maps</span>
                     <span className="material-symbols-outlined text-sm">east</span>
@@ -193,21 +193,21 @@ export default function BranchSection() {
 
           {/* Interactive Leaflet / OpenStreetMap Map Container */}
           <ScrollReveal direction="right" distance={50} duration={850} className="lg:col-span-7">
-            <div className="rounded-3xl overflow-hidden border-2 border-white/25 bg-[#E8E0D8] min-h-[420px] h-full shadow-2xl relative">
-              <div ref={mapRef} id="branch-map" className="w-full h-full min-h-[420px] z-10" />
+            <div className="rounded-[6px] overflow-hidden border border-white/25 bg-[#E8E0D8] min-h-[380px] h-full shadow-lg relative">
+              <div ref={mapRef} id="branch-map" className="w-full h-full min-h-[380px] z-10" />
 
               {!mapLoaded && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#2A082C] text-white p-8 text-center z-20">
-                  <span className="material-symbols-outlined text-4xl text-[#E6C184] animate-spin mb-3">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#2A082C] text-white p-6 text-center z-20">
+                  <span className="material-symbols-outlined text-3xl text-[#E6C184] animate-spin mb-2">
                     refresh
                   </span>
-                  <h4 className="font-bold text-lg mb-1">{currentBranch.name}</h4>
-                  <p className="text-xs text-[#D8C3B3] mb-4">{currentBranch.address}</p>
+                  <h4 className="font-bold text-base mb-1">{currentBranch.name}</h4>
+                  <p className="text-xs text-[#D8C3B3] mb-3">{currentBranch.address}</p>
                   <a
                     href={currentBranch.mapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-2.5 px-6 rounded-xl bg-[#E6C184] text-[#1C0D0A] font-bold text-xs"
+                    className="py-2 px-5 rounded-[4px] bg-[#E6C184] text-[#1C0D0A] font-bold text-xs"
                   >
                     Open Directions in Google Maps
                   </a>

@@ -45,7 +45,7 @@ export default async function Page() {
 
   return (
     <>
-      <CategoryHero eyebrow="Wedding Collection" title="Wedding Cake Masterpieces" description="Elegant, multi-tier wedding cake masterpieces crafted for your most important day." />
+      <CategoryHero eyebrow="" title="Wedding Cake Masterpieces" description="Elegant, multi-tier wedding cake masterpieces crafted for your most important day." />
       <CategoryPageClient
         products={products}
         pills={WEDDING_PILLS}

@@ -194,9 +194,6 @@ export default function SnacksCatalogClient({ products }: { products: Product[] 
           <span className="text-xs font-black uppercase tracking-wider text-[#1C0D0A]">
             Showing {filtered.length} Gourmet Snack{filtered.length === 1 ? "" : "s"}
           </span>
-          <span className="text-xs font-bold text-[#962854] bg-[#FAF0F2] px-3 py-1 rounded-full">
-            Handcrafted Fresh Daily
-          </span>
         </div>
 
         {filtered.length === 0 ? (
@@ -226,9 +223,9 @@ export default function SnacksCatalogClient({ products }: { products: Product[] 
                     }
                     router.push(`/products/${p.id}`);
                   }}
-                  className="product-card group relative bg-white border border-[#F1E6DF] rounded-2xl p-2.5 sm:p-3 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between h-full font-sans cursor-pointer"
+                  className="product-card group relative bg-white border border-[#E8DBD2] rounded-[6px] p-2.5 sm:p-3 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between h-full font-sans cursor-pointer"
                 >
-                  <div className="relative aspect-square overflow-hidden bg-[#FAF5F0] rounded-xl border border-[#E6C184]/20 p-2 group-hover:border-[#962854]/40 transition-colors mb-2.5">
+                  <div className="relative aspect-square overflow-hidden bg-[#FAF5F0] rounded-[4px] border border-[#E6C184]/30 p-2 group-hover:border-[#962854]/40 transition-colors mb-2.5">
                     <Link href={`/products/${p.id}`} className="block w-full h-full">
                       <img
                         src={getProductCardImage(p)}
@@ -237,7 +234,7 @@ export default function SnacksCatalogClient({ products }: { products: Product[] 
                         height={1024}
                         loading="lazy"
                         decoding="async"
-                        className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-500"
+                        className="w-full h-full object-cover rounded-[3px] group-hover:scale-105 transition-transform duration-500"
                         onError={(e) => {
                           const fallback = getDummyFallbackImage(p);
                           if ((e.target as HTMLImageElement).src !== fallback) {

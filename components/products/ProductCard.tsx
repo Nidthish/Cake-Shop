@@ -74,11 +74,11 @@ export default function ProductCard({ product }: { product: Product }) {
   return (
     <div
       onClick={handleCardClick}
-      className="product-card group relative bg-white border border-[#F1E6DF] rounded-2xl p-2.5 sm:p-3 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between h-full cursor-pointer"
+      className="product-card group relative bg-white border border-[#E8DBD2] rounded-[6px] p-2.5 sm:p-3 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between h-full cursor-pointer"
     >
       <Link
         href={`/products/${product.id}`}
-        className="block relative aspect-square overflow-hidden bg-[#FAF5F0] rounded-xl border border-[#E6C184]/20 p-2 group-hover:border-[#962854]/40 transition-colors"
+        className="block relative aspect-square overflow-hidden bg-[#FAF5F0] rounded-[4px] border border-[#E6C184]/30 p-2 group-hover:border-[#962854]/40 transition-colors"
       >
         <img
           src={cardImage}
@@ -86,7 +86,7 @@ export default function ProductCard({ product }: { product: Product }) {
           width={1024}
           height={1024}
           decoding="async"
-          className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-500"
+          className="w-full h-full object-cover rounded-[3px] group-hover:scale-105 transition-transform duration-500"
           loading="lazy"
           onError={(e) => {
             const fallback = getDummyFallbackImage(product);
@@ -110,13 +110,8 @@ export default function ProductCard({ product }: { product: Product }) {
           {/* SubCategory Tag */}
           <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1">
             <span className="text-[10px] font-bold text-[#962854] bg-[#FAF0F2] px-2 py-0.5 rounded-full font-sans">
-              {product.subCategory || product.categoryName || "Special"}
+              {product.subCategory || product.categoryName}
             </span>
-            <div className="flex items-center gap-1 text-[#B99A62] text-[11px] font-sans">
-              <span className="material-symbols-outlined text-xs font-fill">star</span>
-              <span className="font-bold text-[#1C0D0A]">{product.rating}</span>
-              <span className="text-[#8C7E77]">({product.reviewCount})</span>
-            </div>
           </div>
 
           <Link href={`/products/${product.id}`}>

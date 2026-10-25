@@ -121,22 +121,26 @@ export default function ProductDetailClient({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-14">
-        {/* Gallery */}
-        <div>
-          <div className="rounded-3xl overflow-hidden bg-[#F1E6DF] aspect-square shadow-md">
-            <img
-              src={displayImage}
-              alt={product.name}
-              width={1024}
-              height={1024}
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                const fallback = getDummyFallbackImage(product);
-                if ((e.target as HTMLImageElement).src !== fallback) {
-                  (e.target as HTMLImageElement).src = fallback;
-                }
-              }}
-            />
+        {/* Gallery / Image Column - Sticky on desktop so it stays in view alongside product details & description */}
+        <div className="w-full">
+          <div className="lg:sticky lg:top-10 transition-all">
+            <div className="bg-white border-2 border-[#D8C7B8] p-2.5 sm:p-3 shadow-[0_4px_24px_-4px_rgba(28,13,10,0.06)] relative group">
+              <div className="relative aspect-square overflow-hidden bg-[#FAF5F0] border border-[#E5DACF]">
+                <img
+                  src={displayImage}
+                  alt={product.name}
+                  width={1024}
+                  height={1024}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  onError={(e) => {
+                    const fallback = getDummyFallbackImage(product);
+                    if ((e.target as HTMLImageElement).src !== fallback) {
+                      (e.target as HTMLImageElement).src = fallback;
+                    }
+                  }}
+                />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -150,18 +154,6 @@ export default function ProductDetailClient({
           <h1 className="font-display font-bold text-3xl sm:text-4xl text-[#1C0D0A] leading-tight mb-2">
             {product.name}
           </h1>
-          <div className="flex items-center gap-2 mb-4">
-            <div className="flex items-center gap-0.5 text-[#E6C184]">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <span key={i} className="material-symbols-outlined text-base" style={{ fontVariationSettings: i < Math.round(rating) ? "'FILL' 1" : "'FILL' 0" }}>
-                  star
-                </span>
-              ))}
-            </div>
-            <span className="text-xs text-[#5C524E] font-medium">
-              {rating} ({product.reviewCount} reviews)
-            </span>
-          </div>
 
           <p className="text-[#5C524E] text-sm leading-relaxed mb-6">{product.description}</p>
 
@@ -258,27 +250,6 @@ export default function ProductDetailClient({
                   
                 </div>
               )}
-            </div>
-          )}
-
-          {/* Cake Customization: Name / Message to write on Cake (Cakes Only) */}
-          {isCakeCategory && (
-            <div className="mb-6">
-              <label htmlFor="cake-message-detail" className="block text-xs font-bold uppercase tracking-wider text-[#5C524E] mb-2">
-                Name / Message to write on Cake (Optional)
-              </label>
-              <input
-                id="cake-message-detail"
-                type="text"
-                maxLength={60}
-                value={cakeMessage}
-                onChange={(e) => setCakeMessage(e.target.value)}
-                placeholder='e.g. "Happy Birthday Rahul!"'
-                className="w-full bg-white border border-[#E6C184]/50 rounded-xl px-4 py-2.5 text-sm text-[#1C0D0A] placeholder-[#9C8B84] focus:outline-none focus:border-[#962854] focus:ring-2 focus:ring-[#962854]/20"
-              />
-              <p className="text-[11px] text-[#7A6B72] mt-1">
-                Freshly piped in chocolate frosting on your cake surface.
-              </p>
             </div>
           )}
 

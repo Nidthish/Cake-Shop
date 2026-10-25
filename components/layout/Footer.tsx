@@ -187,11 +187,8 @@ export default function Footer() {
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] text-[#D8C3B3] gap-4">
           <p>© 2019 Lollipop Cake Shop. Made for Moments. Baked for Memories.</p>
           <p className="flex items-center gap-3">
-            <span>100% Fresh Daily</span>
-            <span>•</span>
+            <span>Fresh Daily</span>
             <span>PCI-DSS Level 1 Compliant</span>
-            <span>•</span>
-            <span>Handcrafted Quality</span>
           </p>
         </div>
 

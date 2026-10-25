@@ -72,10 +72,10 @@ function DryCakeCard({ p, animDelay = 0 }: { p: Product; animDelay?: number }) {
   return (
     <div
       onClick={handleCardClick}
-      className="product-card group relative bg-white border border-[#F1E6DF] rounded-2xl p-2.5 sm:p-3 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between h-full font-sans cursor-pointer"
+      className="product-card group relative bg-white border border-[#E8DBD2] rounded-[6px] p-2.5 sm:p-3 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between h-full font-sans cursor-pointer"
       style={{ animationDelay: `${animDelay}s` }}
     >
-      <div className="relative aspect-square overflow-hidden bg-[#FAF5F0] rounded-xl border border-[#E6C184]/20 p-2 group-hover:border-[#962854]/40 transition-colors mb-2.5">
+      <div className="relative aspect-square overflow-hidden bg-[#FAF5F0] rounded-[4px] border border-[#E6C184]/30 p-2 group-hover:border-[#962854]/40 transition-colors mb-2.5">
         <Link href={`/products/${p.id}`} className="block w-full h-full">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -85,7 +85,7 @@ function DryCakeCard({ p, animDelay = 0 }: { p: Product; animDelay?: number }) {
             height={1024}
             loading="lazy"
             decoding="async"
-            className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-500"
+            className="w-full h-full object-cover rounded-[3px] group-hover:scale-105 transition-transform duration-500"
             onError={(e) => {
               const fallback = getDummyFallbackImage(p);
               if ((e.target as HTMLImageElement).src !== fallback) {
@@ -256,11 +256,6 @@ export default function DryCakesCatalogClient({
       {/* ── Hero Header Banner ─────────────────────────────────────────── */}
       <section className="bg-gradient-to-r from-[#FFF9F5] via-[#FAF3EC] to-[#FAF0F2] py-10 sm:py-14 border-b border-[#E6C184]/20 text-center relative z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 max-w-3xl">
-          <div className="inline-flex items-center px-3.5 py-1 rounded-full bg-[#FAF3EC] border border-[#E6C184]/60 mb-3">
-            <span className="text-xs font-bold text-[#1C0D0A] uppercase tracking-wider">
-               Handcrafted Fresh Daily
-            </span>
-          </div>
           <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-[#1C0D0A] mt-1 leading-tight tracking-tight">
             Rich & Handcrafted Dry Cakes
           </h1>
@@ -346,9 +341,6 @@ export default function DryCakesCatalogClient({
           <span className="text-xs font-black uppercase tracking-wider text-[#1C0D0A]">
             Showing {filteredDryCakes.length} Dry Cake
             {filteredDryCakes.length === 1 ? "" : "s"}
-          </span>
-          <span className="text-xs font-bold text-[#962854] bg-[#FAF0F2] px-3 py-1 rounded-full border border-[#E6C184]/40">
-            Baked Fresh Daily
           </span>
         </div>
 

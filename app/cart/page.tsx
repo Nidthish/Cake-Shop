@@ -92,9 +92,6 @@ export default function CartPage() {
           <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-[#1C0D0A] tracking-tight">
             Your Shopping Cart
           </h1>
-          <span className="bg-[#FAF0F2] text-[#962854] text-[11px] font-bold tracking-wider uppercase px-3.5 py-1.5 rounded-full border border-[#962854]/30 shadow-xs">
-            Handcrafted Fresh Daily
-          </span>
         </div>
 
         <div className="bg-white p-12 rounded-3xl border border-[#F1E6DF] text-center space-y-4 shadow-sm max-w-3xl mx-auto">
@@ -124,9 +121,6 @@ export default function CartPage() {
         <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-[#1C0D0A] tracking-tight">
           Your Shopping Cart
         </h1>
-        <span className="bg-[#FAF0F2] text-[#962854] text-[11px] font-bold tracking-wider uppercase px-3.5 py-1.5 rounded-full border border-[#962854]/30 shadow-xs">
-          Handcrafted Fresh Daily
-        </span>
       </div>
 
       <div id="cart-content-layout" className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">

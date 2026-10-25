@@ -615,7 +615,7 @@ export default async function HomePage() {
       </section>
 
       {/* ───────────────────────────────────────────────────────────────
-         6. CUSTOMER REVIEWS & TESTIMONIALS
+         6. CUSTOMER REVIEWS & TESTIMONIALS (LAST SECTION)
          ─────────────────────────────────────────────────────────────── */}
       <section className="py-16 sm:py-24 bg-[#FFF9F5]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -672,30 +672,6 @@ export default async function HomePage() {
                 </div>
               </div>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ───────────────────────────────────────────────────────────────
-         7. DESIGN YOUR DREAM CAKE CTA BANNER
-         ─────────────────────────────────────────────────────────────── */}
-      <section className="py-14 sm:py-20 bg-[#FAF3EC]/60">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="celebration-card rounded-3xl bg-[#1C0D0A] text-white p-8 sm:p-14 text-center relative overflow-hidden shadow-2xl">
-            <h2 className="font-display font-bold text-3xl sm:text-5xl mb-4 leading-tight">
-              Design Your Dream Custom Cake
-            </h2>
-            <p className="text-[#D8C3B3] max-w-xl mx-auto mb-8 text-sm sm:text-base leading-relaxed">
-              Pick your flavour, shape, multi-tier structure and personalized message — our pastry chefs will bring
-              your custom cake vision to life!
-            </p>
-            <Link
-              href="/custom-cake"
-              className="btn-primary inline-flex items-center gap-2 py-4 px-10 text-xs font-bold uppercase tracking-wider shadow-xl hover:scale-105 transition-transform"
-            >
-              <span>CREATE YOUR DREAM CAKE</span>
-              <span className="material-symbols-outlined text-sm">east</span>
-            </Link>
           </div>
         </div>
       </section>

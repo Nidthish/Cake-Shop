@@ -125,11 +125,6 @@ export default function CakesCatalogClient({
         </div>
 
         <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10">
-          <div className="inline-flex items-center px-3.5 py-1 rounded-full bg-[#FAF3EC] border border-[#E6C184]/60 mb-3 shadow-xs">
-            <span className="text-xs font-bold text-[#1C0D0A] uppercase tracking-wider">
-              {allCakes.length} Unique Signature Cakes · Fresh Daily
-            </span>
-          </div>
           <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-[#1C0D0A] mt-1 leading-tight tracking-tight">
             Signature Cake Collection
           </h1>
@@ -137,14 +132,6 @@ export default function CakesCatalogClient({
             Every cake is handcrafted fresh to order. Choose your weight, pick
             your preference, and we&apos;ll bake it fresh for you.
           </p>
-          <div className="flex items-center justify-center gap-3 mt-5 flex-wrap">
-            <span className="flex items-center gap-1.5 bg-[#FAF3EC] text-[#962854] text-xs font-bold px-4 py-1.5 rounded-full border border-[#E6C184]/40 shadow-xs">
-              Freshly Baked Daily
-            </span>
-            <span className="flex items-center gap-1.5 bg-[#FAF3EC] text-[#1C0D0A] text-xs font-bold px-4 py-1.5 rounded-full border border-[#E6C184]/40 shadow-xs">
-              Advance Orders Welcome
-            </span>
-          </div>
         </div>
       </section>
 
@@ -241,15 +228,6 @@ export default function CakesCatalogClient({
             <p className="text-xs text-[#5C524E] mt-0.5">
               Each cake is handcrafted fresh to order
             </p>
-          </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-xs font-bold text-[#2A082C] bg-[#FAF3EC] border border-[#D8C3B3] px-3 py-1.5 rounded-lg flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#962854] animate-pulse" />{" "}
-              Advance Order Available
-            </span>
-            <span className="text-xs font-bold text-[#962854] bg-[#FAF0F2] px-3 py-1.5 rounded-lg border border-[#962854]/20">
-              100% Handcrafted Quality
-            </span>
           </div>
         </div>
 

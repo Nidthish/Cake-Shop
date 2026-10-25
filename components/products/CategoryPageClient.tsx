@@ -203,9 +203,6 @@ export default function CategoryPageClient({
           <span className="text-xs font-black uppercase tracking-wider text-[#1C0D0A]">
             Showing {filtered.length} Item{filtered.length === 1 ? "" : "s"}
           </span>
-          <span className="text-xs font-bold text-[#962854] bg-[#FAF0F2] px-3 py-1 rounded-full border border-[#E6C184]/40">
-            Handcrafted Fresh Daily
-          </span>
         </div>
 
         {filtered.length === 0 ? (
