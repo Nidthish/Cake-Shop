@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getDbProducts } from "@/lib/products";
 import CakesCatalogClient from "@/components/products/CakesCatalogClient";
@@ -34,7 +35,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams?: Promise<{ offer?: string; subcat?: string; q?: string }>;
+}) {
+  const sp = (await searchParams) || {};
   const allProducts = await getDbProducts();
 
   const allCakes = allProducts.filter(
@@ -49,5 +55,14 @@ export default async function Page() {
       !(p.name || "").toLowerCase().includes("photo cake")
   );
 
-  return <CakesCatalogClient allCakes={allCakes} />;
+  return (
+    <Suspense fallback={null}>
+      <CakesCatalogClient
+        allCakes={allCakes}
+        initialOffer={sp.offer}
+        initialSubCat={sp.subcat}
+        initialSearch={sp.q}
+      />
+    </Suspense>
+  );
 }

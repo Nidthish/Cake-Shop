@@ -9,6 +9,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import FloatingActions from "@/components/layout/FloatingActions";
 import BakeryBackground from "@/components/layout/BakeryBackground";
+import OfferPosterPopup from "@/components/common/OfferPosterPopup";
 import { SITE_URL } from "@/lib/site";
 
 const cormorant = Cormorant_Garamond({
@@ -304,6 +305,9 @@ export default function RootLayout({
             <main className="relative z-10">{children}</main>
             <Footer />
             <FloatingActions />
+            <Suspense fallback={null}>
+              <OfferPosterPopup />
+            </Suspense>
           </CartProvider>
         </ToastProvider>
       </body>

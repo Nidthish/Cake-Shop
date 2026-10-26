@@ -56,6 +56,42 @@ export function sortVariantsAscending<T extends { weight?: string; name?: string
   });
 }
 
+export function resolveVariantOffer(
+  vOffer: string | null | undefined,
+  vWeight: string,
+  categoryName?: string | null,
+  fallbackOffer?: string
+): string | undefined {
+  if (vOffer && vOffer.trim()) return vOffer.trim();
+  if (fallbackOffer && fallbackOffer.trim()) return fallbackOffer.trim();
+
+  const wt = (vWeight || "").toLowerCase().trim();
+  const cat = (categoryName || "").toLowerCase().trim();
+
+  if (cat.includes("delight")) {
+    if (wt.includes("1kg") || wt === "1kg") return "Step 1: Get 1kg Free!";
+    if (wt.includes("step 2") || wt.includes("step-2")) return "Step 2 Offer";
+  }
+
+  const isEligible1kgCategory =
+    cat.includes("normal") ||
+    cat.includes("choco") ||
+    cat.includes("extreme") ||
+    cat.includes("forest") ||
+    cat === "cakes" ||
+    cat === "";
+
+  if (isEligible1kgCategory && (wt === "1kg" || (wt.includes("1kg") && !wt.includes("1.5")))) {
+    return "Get 1/2kg Free!";
+  }
+
+  if (wt.includes("step 2") || wt.includes("step-2")) {
+    return "Step 2 Offer";
+  }
+
+  return undefined;
+}
+
 // The full 133-item catalog backup
 export const PRODUCTS_DATA: Product[] = (rawProducts as Product[]).map((p) => ({
   ...p,
@@ -182,15 +218,31 @@ export async function getDbProducts(): Promise<Product[]> {
           const isCakeCategory = ["cakes", "bento-cake", "wedding-cakes", "first-birthday", "custom-cake"].includes(mainCategory);
 
           const variantsList = Array.isArray(p.variants) ? p.variants : [];
+          const fallbackProduct = PRODUCTS_DATA.find(
+            (fp) =>
+              fp.id === p.slug ||
+              (p.product_code && fp.productCode === p.product_code) ||
+              fp.name.toLowerCase().trim() === (p.name || "").toLowerCase().trim()
+          );
+
           const mappedVariants: ProductVariant[] = sortVariantsAscending<ProductVariant>(
-            variantsList.map((v: any) => ({
-              weight: v.name,
-              price: Number(v.price),
-              originalPrice: Number(v.price),
-              // Offer is strictly for cakes only
-              offer: isCakeCategory ? (v.offer || ((p.badge || "").includes("1kg Free") ? "Buy 1kg Get 1/2kg Free (Offer)" : undefined)) : undefined,
-              isEggless: Boolean(v.is_eggless),
-            }))
+            variantsList.map((v: any) => {
+              const vWeight = (v.name || "").trim();
+              const fallbackVar = fallbackProduct?.variants?.find(
+                (fv) => fv.weight.toLowerCase().trim() === vWeight.toLowerCase()
+              );
+              const resolvedOffer = isCakeCategory
+                ? resolveVariantOffer(v.offer, vWeight, p.category_name, fallbackVar?.offer)
+                : undefined;
+
+              return {
+                weight: vWeight,
+                price: Number(v.price),
+                originalPrice: Number(v.price),
+                offer: resolvedOffer,
+                isEggless: Boolean(v.is_eggless),
+              };
+            })
           );
 
           const minPrice = mappedVariants.length > 0 ? Math.min(...mappedVariants.map((v: any) => v.price)) : 0;
@@ -258,13 +310,31 @@ export async function getDbProducts(): Promise<Product[]> {
 
     if (dbProducts && dbProducts.length > 0) {
       return dbProducts.map((p: any) => {
+        const fallbackProduct = PRODUCTS_DATA.find(
+          (fp) =>
+            fp.id === p.slug ||
+            (p.productCode && fp.productCode === p.productCode) ||
+            fp.name.toLowerCase().trim() === (p.name || "").toLowerCase().trim()
+        );
+
         const variants = p.variants.map((v: any) => {
+          const vWeight = (v.name || "").trim();
+          const fallbackVar = fallbackProduct?.variants?.find(
+            (fv) => fv.weight.toLowerCase().trim() === vWeight.toLowerCase()
+          );
           const hasOffer = p.offers.some((o: any) => o.buyVariantId === v.id);
+          const resolvedOffer = resolveVariantOffer(
+            (v as any).offer,
+            vWeight,
+            p.category?.name,
+            fallbackVar?.offer || (hasOffer ? "Buy 1kg Get 1/2kg Free (Offer)" : undefined)
+          );
+
           return {
-            weight: v.name,
+            weight: vWeight,
             price: Number(v.price),
             originalPrice: Number(v.price),
-            offer: (v as any).offer || (hasOffer ? (p.badge || "Buy 1kg Get 1/2kg Free (Offer)") : undefined),
+            offer: resolvedOffer,
             isEggless: v.isEggless,
           };
         });
@@ -372,10 +442,11 @@ export function is1kgFreeOfferVariant(
   const offerText = (variant.offer || "").toLowerCase();
   const weightText = (variant.weight || "").toLowerCase();
   return (
-    offerText.includes("1/2kg") ||
+    offerText.includes("1/2") ||
+    offerText.includes("half") ||
     offerText.includes("1kg free") ||
-    (weightText.includes("1kg") && offerText.includes("free")) ||
-    (weightText.includes("1kg") && variant.price === 699)
+    (weightText.includes("1kg") && offerText.includes("free") && !offerText.includes("step")) ||
+    (weightText.includes("1kg") && !weightText.includes("1.5") && (variant.price === 699 || variant.price === 750 || variant.price === 799 || variant.price === 850 || variant.price === 1200))
   );
 }
 

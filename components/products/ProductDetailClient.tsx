@@ -58,10 +58,13 @@ export default function ProductDetailClient({
   const originalPrice = variant.originalPrice;
   const hasDiscount = Boolean(originalPrice && originalPrice > price);
   const isKgOffer = is1kgFreeOfferVariant(variant);
+  const isStep2Variant = variant.weight.toLowerCase().includes("step 2") || (variant.offer || "").toLowerCase().includes("step 2");
+  const isHasOffer = Boolean(variant.offer || isKgOffer || isStep2Variant);
+  const displayOffer = variant.offer || (isStep2Variant ? "Step 2 Offer" : (isKgOffer ? "1kg + 1/2kg Free" : undefined));
   const isOfferAvailableForEggless = Boolean(variant.isEggless);
   const isOfferActiveForCurrentPref = !eggless || isOfferAvailableForEggless;
   const itemOffer = isOfferActiveForCurrentPref
-    ? (variant.offer || (isKgOffer ? "1kg + 1/2kg Free" : (product.badge || undefined)))
+    ? (displayOffer || product.badge || undefined)
     : undefined;
 
   const rating = useMemo(() => Math.round(product.rating * 10) / 10, [product.rating]);
@@ -163,15 +166,15 @@ export default function ProductDetailClient({
             <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#FAF3EC] text-[#962854] border border-[#E6C184]/60">
               {variant.weight}
             </span>
-            {!eggless && (variant.offer || isKgOffer) && (
+            {!eggless && isHasOffer && (
               <span className="bg-[#FAF0F2] text-[#962854] border border-[#962854]/30 text-xs font-bold px-3.5 py-1.5 rounded-full shadow-xs">
-                {variant.offer || "1kg + 1/2kg Free"} {!isOfferAvailableForEggless ? "(With Egg Only)" : ""}
+                {displayOffer} {!isOfferAvailableForEggless ? "(With Egg Only)" : ""}
               </span>
             )}
-            {eggless && (variant.offer || isKgOffer) && (
+            {eggless && isHasOffer && (
               isOfferAvailableForEggless ? (
                 <span className="bg-[#FAF0F2] text-[#962854] border border-[#962854]/30 text-xs font-bold px-3.5 py-1.5 rounded-full shadow-xs">
-                  {variant.offer || "1kg + 1/2kg Free"} (Eggless Offer)
+                  {displayOffer} (Eggless Offer)
                 </span>
               ) : (
                 <span className="bg-[#FAF3EC] text-[#962854] border border-[#962854]/30 text-xs font-semibold px-3.5 py-1.5 rounded-full shadow-2xs">

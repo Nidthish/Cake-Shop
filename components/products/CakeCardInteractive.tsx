@@ -1,20 +1,71 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import type { Product } from "@/types";
+import type { Product, ProductVariant } from "@/types";
 import { useCart } from "@/components/cart/CartProvider";
 
 import { is1kgFreeOfferVariant, sortVariantsAscending } from "@/lib/products";
 import { getProductCardImage, getDummyFallbackImage } from "@/lib/dummy-images";
 
+function getVariantIndexForOffer(variants: ProductVariant[], offerFilter?: string): number {
+  if (!variants || variants.length === 0) return 0;
+
+  if (offerFilter === "1kg-half-kg") {
+    const idx = variants.findIndex((v) => {
+      const off = (v.offer || "").toLowerCase();
+      const wt = (v.weight || "").toLowerCase();
+      return (
+        off.includes("1/2") ||
+        off.includes("half") ||
+        (wt.includes("1kg") && off.includes("free") && !off.includes("step")) ||
+        is1kgFreeOfferVariant(v)
+      );
+    });
+    if (idx !== -1) return idx;
+    const fallback1kg = variants.findIndex((v) => v.weight.toLowerCase() === "1kg" || v.weight.toLowerCase().includes("1kg"));
+    if (fallback1kg !== -1) return fallback1kg;
+  }
+
+  if (offerFilter === "step-2") {
+    const idx = variants.findIndex((v) => {
+      const wt = (v.weight || "").toLowerCase();
+      const off = (v.offer || "").toLowerCase();
+      return wt.includes("step 2") || off.includes("step 2") || wt.includes("step-2");
+    });
+    if (idx !== -1) return idx;
+  }
+
+  if (offerFilter === "step-1") {
+    const idx = variants.findIndex((v) => {
+      const off = (v.offer || "").toLowerCase();
+      return off.includes("step 1");
+    });
+    if (idx !== -1) return idx;
+  }
+
+  // Default: prefer 0.5kg variant
+  const halfKgIdx = variants.findIndex(
+    (v) =>
+      v.weight.toLowerCase().includes("0.5") ||
+      v.weight.toLowerCase().includes("500") ||
+      (v.weight.toLowerCase().includes("1/2") && !v.weight.toLowerCase().includes("+")) ||
+      v.weight.toLowerCase().includes("half")
+  );
+  return halfKgIdx !== -1 ? halfKgIdx : 0;
+}
+
 export default function CakeCardInteractive({
   product,
   animDelay = 0,
+  activeOfferFilter = "all",
+  resetToken = 0,
 }: {
   product: Product;
   animDelay?: number;
+  activeOfferFilter?: string;
+  resetToken?: number;
 }) {
   const router = useRouter();
   const { addItem } = useCart();
@@ -34,34 +85,55 @@ export default function CakeCardInteractive({
             offer: "",
           },
         ];
-  const variants = sortVariantsAscending(rawVariants);
 
-  const [selectedWeightIdx, setSelectedWeightIdx] = useState(() => {
-    const halfKgIdx = variants.findIndex(
-      (v) =>
-        v.weight.toLowerCase().includes("0.5") ||
-        v.weight.toLowerCase().includes("500") ||
-        v.weight.toLowerCase().includes("1/2") ||
-        v.weight.toLowerCase().includes("half")
-    );
-    return halfKgIdx !== -1 ? halfKgIdx : 0;
-  });
+  // Stabilize variants array reference to prevent state reset on re-render
+  const variants = useMemo(
+    () => sortVariantsAscending(rawVariants),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [JSON.stringify(rawVariants.map((v) => `${v.weight}:${v.price}:${v.offer}`))]
+  );
+
+  const [selectedWeightIdx, setSelectedWeightIdx] = useState(() =>
+    getVariantIndexForOffer(variants, activeOfferFilter)
+  );
+
+  // Sync selected variant when active offer filter changes or reset button is clicked
+  useEffect(() => {
+    if (activeOfferFilter && activeOfferFilter !== "all") {
+      setSelectedWeightIdx(getVariantIndexForOffer(variants, activeOfferFilter));
+    } else {
+      setSelectedWeightIdx(getVariantIndexForOffer(variants, "all"));
+    }
+  }, [activeOfferFilter, resetToken]);
 
   const currentVariant = variants[selectedWeightIdx] || variants[0];
   const price = currentVariant.price;
   const rawOffer = currentVariant.offer || "";
 
-  // The 1kg + 1/2kg free offer is active ONLY for egg cakes ("With Egg")
+  // The 1kg + 1/2kg free offer is active ONLY for egg cakes ("With Egg") unless variant is specifically eggless-enabled
   const isCakeCategory = ["cakes", "bento-cake", "wedding-cakes", "first-birthday", "custom-cake"].includes(product.category);
   const isBento = product.category === "bento-cake";
-  // Bento cakes are always egg unless egglessAvailable is explicitly enabled in admin.
-  // Other cakes show egg preference unless egglessAvailable is false.
   const showEggPreference = isCakeCategory && (isBento ? product.egglessAvailable === true : product.egglessAvailable !== false);
 
-  // The offer is active for Egg, and if the admin checked the "Eggless" checkbox for this variant, for Eggless as well
-  const isVariantOffer = isCakeCategory && (is1kgFreeOfferVariant(currentVariant) || Boolean(rawOffer));
+  // Product-level offer flags (so card shows offer availability even if 0.5kg is currently selected)
+  const productHasStep2 = variants.some((v) => v.weight.toLowerCase().includes("step 2") || (v.offer || "").toLowerCase().includes("step 2"));
+  const productHasStep1 = variants.some((v) => (v.offer || "").toLowerCase().includes("step 1"));
+  const productHasHalfKgOffer = isCakeCategory && variants.some((v) => is1kgFreeOfferVariant(v) || (v.offer || "").toLowerCase().includes("1/2"));
+  const productHasAnyOffer = productHasHalfKgOffer || productHasStep2 || productHasStep1;
+
+  // Selected variant offer flags
+  const isStep2Variant = currentVariant.weight.toLowerCase().includes("step 2") || rawOffer.toLowerCase().includes("step 2");
+  const isStep1Variant = rawOffer.toLowerCase().includes("step 1");
+  const isHalfKgOfferVariant =
+    !isStep1Variant &&
+    !isStep2Variant &&
+    (is1kgFreeOfferVariant(currentVariant) ||
+      rawOffer.toLowerCase().includes("1/2") ||
+      (currentVariant.weight.toLowerCase().includes("1kg") && rawOffer.toLowerCase().includes("free")));
+
+  const isCurrentVariantOffer = isCakeCategory && (isHalfKgOfferVariant || isStep1Variant || isStep2Variant || Boolean(rawOffer));
   const isOfferActiveForPreference = eggPreference === "egg" || (eggPreference === "eggless" && Boolean(currentVariant.isEggless));
-  const showOfferTag = isOfferActiveForPreference && isVariantOffer;
+  const showSelectedOfferTag = isOfferActiveForPreference && isCurrentVariantOffer;
 
   const cardImage = getProductCardImage(product);
 
@@ -99,7 +171,13 @@ export default function CakeCardInteractive({
       weight: currentVariant.weight,
       price: price,
       originalPrice: currentVariant.originalPrice,
-      offer: showOfferTag ? (rawOffer || "1kg + 1/2kg Free") : undefined,
+      offer: showSelectedOfferTag
+        ? (isStep2Variant
+            ? (rawOffer || "Step 2 Offer")
+            : isStep1Variant
+            ? (rawOffer || "Step 1: Get 1kg Free")
+            : (rawOffer || "1kg + 1/2kg Free"))
+        : undefined,
       quantity: 1,
       eggPreference: actualEggPref,
     });
@@ -142,11 +220,6 @@ export default function CakeCardInteractive({
           <span className="text-[10px] font-bold text-[#962854] bg-[#FAF0F2] px-2 py-0.5 rounded-full font-sans">
             {product.subCategory || product.categoryName || "Special"}
           </span>
-          {showOfferTag && (
-            <span className="text-[9.5px] font-extrabold text-white bg-[#962854] px-2 py-0.5 rounded-full shadow-xs animate-pulse font-sans">
-              1kg + 1/2kg Free
-            </span>
-          )}
         </div>
 
         {/* Title */}
@@ -167,13 +240,17 @@ export default function CakeCardInteractive({
             Select Weight
           </p>
           <div className="card-side-info text-[9.5px] font-bold">
-            {showOfferTag ? (
+            {showSelectedOfferTag ? (
               <span className="text-[#962854] bg-[#FAF0F2] border border-[#962854]/30 px-2 py-0.5 rounded-full inline-flex items-center gap-0.5 font-sans">
-                {rawOffer || "1/2kg Free Offer"}
+                {isStep2Variant
+                  ? (rawOffer || "Step 2 Special")
+                  : isStep1Variant
+                  ? (rawOffer || "1kg Free Offer")
+                  : (rawOffer || "1/2kg Free Included!")}
               </span>
-            ) : eggPreference === "eggless" ? (
+            ): eggPreference === "eggless" ? (
               <span className="text-[#962854] bg-[#FAF0F2] border border-[#962854]/30 px-2 py-0.5 rounded-md inline-flex items-center gap-0.5 font-sans">
-                {isVariantOffer ? "1/2kg Offer: With Egg Only" : "Order 1 Day Prior"}
+                {isCurrentVariantOffer ? "Offer: With Egg Only" : "Order 1 Day Prior"}
               </span>
             ) : null}
           </div>
@@ -181,20 +258,30 @@ export default function CakeCardInteractive({
 
         {/* Weight Selector Pills */}
         <div className="flex flex-wrap gap-1.5 mb-2.5 weight-selector font-sans">
-          {variants.map((v, idx) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => setSelectedWeightIdx(idx)}
-              className={`weight-btn font-sans ${selectedWeightIdx === idx ? "sel" : ""}`}
-              data-price={v.price}
-              data-orig={v.originalPrice}
-              data-offer={v.offer || ""}
-              suppressHydrationWarning
-            >
-              {v.weight}
-            </button>
-          ))}
+          {variants.map((v, idx) => {
+            const isThisOfferVar = is1kgFreeOfferVariant(v) || (v.offer && v.offer.toLowerCase().includes("1/2"));
+            const isSelected = selectedWeightIdx === idx;
+            return (
+              <button
+                key={idx}
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setSelectedWeightIdx(idx);
+                }}
+                className={`weight-btn font-sans inline-flex items-center gap-1 cursor-pointer transition-all ${
+                  isSelected ? "sel" : ""
+                }`}
+                data-price={v.price}
+                data-orig={v.originalPrice}
+                data-offer={v.offer || ""}
+                suppressHydrationWarning
+              >
+                <span>{v.weight}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Price */}

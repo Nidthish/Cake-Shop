@@ -1,18 +1,69 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import type { Product } from "@/types";
 import CakeCardInteractive from "@/components/products/CakeCardInteractive";
 
+function normalizeOfferFilter(raw?: string | null): string {
+  if (!raw) return "all";
+  const val = raw.toLowerCase().trim();
+  if (
+    val === "1kg-half-kg" ||
+    val === "1kg" ||
+    val === "1kg+1/2kg" ||
+    val === "1kg-free" ||
+    val === "1/2kg" ||
+    val.includes("1kg") ||
+    val.includes("half") ||
+    val.includes("1/2")
+  ) {
+    return "1kg-half-kg";
+  }
+  if (val === "step-2" || val.includes("step-2") || val.includes("step 2")) {
+    return "step-2";
+  }
+  if (val === "step-1" || val.includes("step-1") || val.includes("step 1")) {
+    return "step-1";
+  }
+  return "all";
+}
+
 export default function CakesCatalogClient({
   allCakes,
+  initialOffer = "all",
+  initialSubCat = "all",
+  initialSearch = "",
 }: {
   allCakes: Product[];
+  initialOffer?: string;
+  initialSubCat?: string;
+  initialSearch?: string;
 }) {
-  const [currentSubCat, setCurrentSubCat] = useState("all");
-  const [currentWeight, setCurrentWeight] = useState("all");
-  const [currentSearch, setCurrentSearch] = useState("");
+  const searchParams = useSearchParams();
+  const [currentSubCat, setCurrentSubCat] = useState(initialSubCat || "all");
+  const [currentOffer, setCurrentOffer] = useState(() => normalizeOfferFilter(initialOffer));
+  const [currentSearch, setCurrentSearch] = useState(initialSearch || "");
   const [currentSort, setCurrentSort] = useState("default");
+  const [resetToken, setResetToken] = useState(0);
+
+  // Sync state if URL query params change (e.g. from popup click or navigation)
+  useEffect(() => {
+    const paramOffer = searchParams?.get("offer");
+    if (paramOffer) {
+      setCurrentOffer(normalizeOfferFilter(paramOffer));
+    }
+    const paramSubCat = searchParams?.get("subcat");
+    if (paramSubCat) {
+      setCurrentSubCat(paramSubCat);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (initialOffer && initialOffer !== "all") {
+      setCurrentOffer(normalizeOfferFilter(initialOffer));
+    }
+  }, [initialOffer]);
 
   const categoryPills = useMemo(() => {
     const defaultSubs = [
@@ -43,9 +94,13 @@ export default function CakesCatalogClient({
 
   function resetAll() {
     setCurrentSubCat("all");
-    setCurrentWeight("all");
+    setCurrentOffer("all");
     setCurrentSearch("");
     setCurrentSort("default");
+    setResetToken((prev) => prev + 1);
+    if (typeof window !== "undefined" && window.location.search) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
   }
 
   const filteredCakes = useMemo(() => {
@@ -70,15 +125,56 @@ export default function CakesCatalogClient({
       });
     }
 
-    // 2. Weight filter
-    if (currentWeight !== "all") {
-      list = list.filter(
-        (p) =>
-          p.variants &&
-          p.variants.some((v) =>
-            v.weight.toLowerCase().includes(currentWeight.toLowerCase())
-          )
-      );
+    // 2. Offer-based filter
+    if (currentOffer !== "all") {
+      if (currentOffer === "1kg-half-kg") {
+        list = list.filter((p) => {
+          // 1. Direct variant offer or 1kg offer helper
+          const hasVariantOffer = p.variants?.some((v) => {
+            const off = (v.offer || "").toLowerCase();
+            const wt = (v.weight || "").toLowerCase();
+            return (
+              off.includes("1/2") ||
+              off.includes("half") ||
+              (wt.includes("1kg") && off.includes("free") && !off.includes("step")) ||
+              (wt.includes("1kg") && !wt.includes("1.5") && (v.price === 699 || v.price === 750 || v.price === 799 || v.price === 850 || v.price === 1200))
+            );
+          });
+          if (hasVariantOffer) return true;
+
+          // 2. Category fallback check (Normal Flavors, Choco Cakes, Choco Special, Extreme Combo with 1kg variant)
+          const sub = (p.subCategory || p.categoryName || "").toLowerCase();
+          const isEligibleCat =
+            sub.includes("normal") ||
+            sub.includes("choco") ||
+            sub.includes("extreme") ||
+            sub.includes("forest");
+          const has1kgVariant = p.variants?.some((v) => {
+            const wt = (v.weight || "").toLowerCase();
+            return wt === "1kg" || (wt.includes("1kg") && !wt.includes("1.5"));
+          });
+          return Boolean(isEligibleCat && has1kgVariant);
+        });
+      } else if (currentOffer === "step-2") {
+        list = list.filter((p) => {
+          const sub = (p.subCategory || p.categoryName || "").toLowerCase();
+          const hasStep2Variant = p.variants && p.variants.some((v) => {
+            const wt = (v.weight || "").toLowerCase();
+            const off = (v.offer || "").toLowerCase();
+            return wt.includes("step 2") || off.includes("step 2") || wt.includes("step-2");
+          });
+          return Boolean(hasStep2Variant || sub.includes("delight"));
+        });
+      } else if (currentOffer === "step-1") {
+        list = list.filter((p) => {
+          const sub = (p.subCategory || p.categoryName || "").toLowerCase();
+          const hasStep1Variant = p.variants && p.variants.some((v) => {
+            const off = (v.offer || "").toLowerCase();
+            return off.includes("step 1");
+          });
+          return Boolean(hasStep1Variant || sub.includes("delight"));
+        });
+      }
     }
 
     // 3. Search query filter
@@ -90,7 +186,11 @@ export default function CakesCatalogClient({
           (p.subCategory && p.subCategory.toLowerCase().includes(q)) ||
           (p.description && p.description.toLowerCase().includes(q)) ||
           (p.variants &&
-            p.variants.some((v) => v.weight.toLowerCase().includes(q)))
+            p.variants.some(
+              (v) =>
+                v.weight.toLowerCase().includes(q) ||
+                (v.offer && v.offer.toLowerCase().includes(q))
+            ))
       );
     }
 
@@ -112,7 +212,7 @@ export default function CakesCatalogClient({
     }
 
     return list;
-  }, [allCakes, currentSubCat, currentWeight, currentSearch, currentSort]);
+  }, [allCakes, currentSubCat, currentOffer, currentSearch, currentSort]);
 
   return (
     <>
@@ -139,9 +239,9 @@ export default function CakesCatalogClient({
       <section className="bg-white/95 backdrop-blur-md border-b border-[#F1E6DF] shadow-sm relative z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3">
           {/* Search + Sort row */}
-          <div className="flex flex-col sm:flex-row gap-2.5 items-center">
+          <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
             <div className="relative flex-grow w-full sm:max-w-md">
-              <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-[#962854] text-lg">
+              <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-[#962854] text-lg pointer-events-none">
                 search
               </span>
               <input
@@ -149,37 +249,56 @@ export default function CakesCatalogClient({
                 value={currentSearch}
                 onChange={(e) => setCurrentSearch(e.target.value)}
                 placeholder="Search Black Forest, Truffle, 0.5kg…"
-                className="w-full bg-[#FFF9F5] border border-[#D8C3B3] focus:border-[#962854] focus:ring-2 focus:ring-[#962854]/20 rounded-lg pl-10 pr-4 py-2 text-sm font-semibold text-[#1C0D0A] outline-none transition-all placeholder-[#A89890]"
+                className="w-full h-10 bg-[#FFF9F5] border border-[#D8C3B3] focus:border-[#962854] focus:ring-2 focus:ring-[#962854]/20 rounded-lg pl-10 pr-4 text-xs sm:text-sm font-semibold text-[#1C0D0A] outline-none transition-all placeholder-[#A89890]"
                 suppressHydrationWarning
               />
             </div>
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              <select
-                value={currentWeight}
-                onChange={(e) => setCurrentWeight(e.target.value)}
-                className="bg-[#FFF9F5] border border-[#D8C3B3] focus:border-[#962854] rounded-lg px-2.5 sm:px-3.5 py-2 text-xs font-bold text-[#1C0D0A] outline-none cursor-pointer flex-1 min-w-0 sm:flex-none"
-                suppressHydrationWarning
-              >
-                <option value="all">All Weights</option>
-                <option value="0.5kg">0.5 kg</option>
-                <option value="1kg">1 kg</option>
-                <option value="step 2">Step 2</option>
-              </select>
-              <select
-                value={currentSort}
-                onChange={(e) => setCurrentSort(e.target.value)}
-                className="bg-[#FFF9F5] border border-[#D8C3B3] focus:border-[#962854] rounded-lg px-2.5 sm:px-3.5 py-2 text-xs font-bold text-[#1C0D0A] outline-none cursor-pointer flex-1 min-w-0 sm:flex-none"
-                suppressHydrationWarning
-              >
-                <option value="default">Featured</option>
-                <option value="price-low">Price: Low to High</option>
-                <option value="price-high">Price: High to Low</option>
-                <option value="rating">Top Rated</option>
-              </select>
+              {/* Offers filter dropdown */}
+              <div className="relative flex-1 min-w-0 sm:flex-none sm:w-44">
+                <select
+                  value={currentOffer}
+                  onChange={(e) => setCurrentOffer(e.target.value)}
+                  className={`w-full h-10 bg-[#FFF9F5] border rounded-lg pl-3 pr-7 text-xs font-bold outline-none cursor-pointer transition-all appearance-none truncate ${
+                    currentOffer !== "all"
+                      ? "border-[#962854] text-[#962854] ring-2 ring-[#962854]/20 bg-[#FAF0F2]"
+                      : "border-[#D8C3B3] text-[#1C0D0A] hover:border-[#962854] focus:border-[#962854]"
+                  }`}
+                  suppressHydrationWarning
+                  title="Filter cakes by offers"
+                >
+                  <option value="all">All Offers</option>
+                  <option value="1kg-half-kg">1kg + 1/2kg Offer</option>
+                  <option value="step-2">Step 2 Offer</option>
+                </select>
+                <span className="material-symbols-outlined pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-sm text-[#962854]">
+                  expand_more
+                </span>
+              </div>
+
+              {/* Sort dropdown */}
+              <div className="relative flex-1 min-w-0 sm:flex-none sm:w-36">
+                <select
+                  value={currentSort}
+                  onChange={(e) => setCurrentSort(e.target.value)}
+                  className="w-full h-10 bg-[#FFF9F5] border border-[#D8C3B3] hover:border-[#962854] focus:border-[#962854] rounded-lg pl-3 pr-7 text-xs font-bold text-[#1C0D0A] outline-none cursor-pointer appearance-none transition-all truncate"
+                  suppressHydrationWarning
+                >
+                  <option value="default">Featured</option>
+                  <option value="price-low">Price: Low to High</option>
+                  <option value="price-high">Price: High to Low</option>
+                  <option value="rating">Top Rated</option>
+                </select>
+                <span className="material-symbols-outlined pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-sm text-[#5C524E]">
+                  expand_more
+                </span>
+              </div>
+
+              {/* Reset button - Never cut off */}
               <button
                 type="button"
                 onClick={resetAll}
-                className="flex items-center justify-center gap-1 px-3 sm:px-3.5 py-2 text-xs font-bold uppercase tracking-wider bg-[#962854] text-white hover:bg-[#2A082C] active:scale-95 shadow-xs rounded-lg transition-all whitespace-nowrap shrink-0"
+                className="h-10 flex items-center justify-center gap-1 px-3 sm:px-3.5 text-xs font-bold uppercase tracking-wider bg-[#962854] text-white hover:bg-[#2A082C] active:scale-95 shadow-xs rounded-lg transition-all whitespace-nowrap shrink-0"
                 suppressHydrationWarning
                 title="Reset all filters"
               >
@@ -190,7 +309,7 @@ export default function CakesCatalogClient({
           </div>
 
           {/* Category Filter Card Pills (Mobile & Desktop Responsive) */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs font-bold no-scrollbar flex-nowrap sm:flex-wrap py-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar scrollbar-none py-1 -mx-4 px-4 sm:mx-0 sm:px-0 flex-nowrap sm:flex-wrap">
             {categoryPills.map((pill) => {
               const isActive = currentSubCat === pill.subcat;
               return (
@@ -198,7 +317,7 @@ export default function CakesCatalogClient({
                   key={pill.subcat}
                   type="button"
                   onClick={() => setCurrentSubCat(pill.subcat)}
-                  className={`cat-pill shrink-0 px-3.5 py-2 rounded-lg border transition-all whitespace-nowrap text-xs font-bold cursor-pointer active:scale-95 ${
+                  className={`cat-pill shrink-0 h-9 px-3.5 flex items-center justify-center rounded-lg border transition-all whitespace-nowrap text-xs font-bold cursor-pointer active:scale-95 ${
                     isActive
                       ? "bg-[#962854] text-white border-[#962854] shadow-xs"
                       : "bg-[#FFF9F5] text-[#1C0D0A] border-[#D8C3B3] hover:border-[#962854] hover:bg-[#FAF0F2]"
@@ -207,7 +326,7 @@ export default function CakesCatalogClient({
                 >
                   {pill.label}{" "}
                   {pill.subcat === "all" && (
-                    <span className="opacity-80">({allCakes.length})</span>
+                    <span className="opacity-80 ml-1">({allCakes.length})</span>
                   )}
                 </button>
               );
@@ -221,10 +340,24 @@ export default function CakesCatalogClient({
         {/* Results bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8 pb-4 border-b border-[#E6C184]/20">
           <div>
-            <span className="text-sm font-black uppercase tracking-wider text-[#1C0D0A]">
-              Showing {filteredCakes.length} Unique Cake
-              {filteredCakes.length !== 1 ? "s" : ""}
-            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-black uppercase tracking-wider text-[#1C0D0A]">
+                Showing {filteredCakes.length} Unique Cake
+                {filteredCakes.length !== 1 ? "s" : ""}
+              </span>
+              {currentOffer !== "all" && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-[#FAF0F2] text-[#962854] border border-[#962854]/30 px-2.5 py-0.5 rounded-full shadow-2xs">
+                  <span className="material-symbols-outlined text-xs">local_offer</span>
+                  {currentOffer === "1kg-half-kg"
+                    ? "1kg + 1/2kg Offer"
+                    : currentOffer === "step-2"
+                    ? "Step 2 Offer"
+                    : currentOffer === "step-1"
+                    ? "Step 1: Get 1kg Free"
+                    : currentOffer}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-[#5C524E] mt-0.5">
               Each cake is handcrafted fresh to order
             </p>
@@ -241,7 +374,7 @@ export default function CakesCatalogClient({
               No cakes found
             </h3>
             <p className="text-sm text-[#4A3E39] mt-2">
-              Try adjusting your search or category filter.
+              Try adjusting your search, category, or offer filter.
             </p>
             <button
               type="button"
@@ -261,6 +394,8 @@ export default function CakesCatalogClient({
                 key={p.id}
                 product={p}
                 animDelay={(idx % 8) * 0.04}
+                activeOfferFilter={currentOffer}
+                resetToken={resetToken}
               />
             ))}
           </div>
