@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getNeonSql } from "@/lib/neon";
 import { orderStore } from "@/lib/orders";
+import { getAuthenticatedRider } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,14 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const rider = await getAuthenticatedRider(req);
+    if (!rider) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized access. Delivery rider authentication required." },
+        { status: 401, headers: corsHeaders }
+      );
+    }
+
     const { id } = await params;
     const orderId = decodeURIComponent(id);
 

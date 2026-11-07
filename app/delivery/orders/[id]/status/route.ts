@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { orderStore, getOrGenerateDeliveryOtp } from "@/lib/orders";
 import { sendOrderDeliveredEmail } from "@/lib/email";
+import { getAuthenticatedRider } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,14 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const rider = await getAuthenticatedRider(req);
+    if (!rider) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized access. Delivery rider authentication required." },
+        { status: 401, headers: corsHeaders }
+      );
+    }
+
     const { id } = await params;
     const orderId = decodeURIComponent(id);
 
@@ -32,6 +41,14 @@ export async function PATCH(
 
     if (!status) {
       return NextResponse.json({ success: false, error: "Status is required" }, { status: 400, headers: corsHeaders });
+    }
+
+    // Direct transition to DELIVERED without OTP verification is restricted to Administrators
+    if (status === "DELIVERED" && rider.role !== "ADMIN" && rider.role !== "SUPERADMIN") {
+      return NextResponse.json(
+        { success: false, error: "To mark an order DELIVERED, delivery riders must use the /deliver endpoint with the customer's OTP." },
+        { status: 403, headers: corsHeaders }
+      );
     }
 
     const validStatuses = [

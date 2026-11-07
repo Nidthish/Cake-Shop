@@ -35,7 +35,7 @@ async function runSecuritySuite() {
   try {
     // 1.1 Standard calculation
     const sampleProduct = PRODUCTS_DATA[0];
-    const priced = priceOrder([
+    const priced = await priceOrder([
       { productId: sampleProduct.id, weight: sampleProduct.variants?.[0]?.weight || "500g", quantity: 2 },
     ]);
     const expectedUnit = sampleProduct.variants?.[0]?.price || sampleProduct.price || sampleProduct.minPrice || 0;
@@ -48,7 +48,7 @@ async function runSecuritySuite() {
 
   // 1.2 Attempt negative quantity attack
   try {
-    priceOrder([{ productId: PRODUCTS_DATA[0].id, weight: "500g", quantity: -5 }]);
+    await priceOrder([{ productId: PRODUCTS_DATA[0].id, weight: "500g", quantity: -5 }]);
     assert(false, "1.3 Negative quantity attack (Should have thrown PricingError)");
   } catch (e: any) {
     assert(e instanceof PricingError && e.code === "INVALID_QUANTITY", "1.3 Rejects negative quantity attacks");
@@ -56,7 +56,7 @@ async function runSecuritySuite() {
 
   // 1.3 Attempt zero quantity attack
   try {
-    priceOrder([{ productId: PRODUCTS_DATA[0].id, weight: "500g", quantity: 0 }]);
+    await priceOrder([{ productId: PRODUCTS_DATA[0].id, weight: "500g", quantity: 0 }]);
     assert(false, "1.4 Zero quantity attack (Should have thrown PricingError)");
   } catch (e: any) {
     assert(e instanceof PricingError && e.code === "INVALID_QUANTITY", "1.4 Rejects zero quantity attacks");
@@ -64,7 +64,7 @@ async function runSecuritySuite() {
 
   // 1.4 Attempt excessive quantity attack (>50)
   try {
-    priceOrder([{ productId: PRODUCTS_DATA[0].id, weight: "500g", quantity: 999 }]);
+    await priceOrder([{ productId: PRODUCTS_DATA[0].id, weight: "500g", quantity: 999 }]);
     assert(false, "1.5 Excessive quantity attack (Should have thrown PricingError)");
   } catch (e: any) {
     assert(e instanceof PricingError && e.code === "INVALID_QUANTITY", "1.5 Rejects excessive quantity attacks (>50)");
@@ -72,7 +72,7 @@ async function runSecuritySuite() {
 
   // 1.5 Attempt invalid product ID attack
   try {
-    priceOrder([{ productId: "NON_EXISTENT_PRODUCT_ID_<script>alert(1)</script>", weight: "500g", quantity: 1 }]);
+    await priceOrder([{ productId: "NON_EXISTENT_PRODUCT_ID_<script>alert(1)</script>", weight: "500g", quantity: 1 }]);
     assert(false, "1.6 Non-existent product ID attack (Should have thrown PricingError)");
   } catch (e: any) {
     assert(e instanceof PricingError && e.code === "PRODUCT_NOT_FOUND", "1.6 Rejects unknown product IDs");
@@ -80,7 +80,7 @@ async function runSecuritySuite() {
 
   // 1.6 Attempt empty cart
   try {
-    priceOrder([]);
+    await priceOrder([]);
     assert(false, "1.7 Empty cart submit (Should have thrown PricingError)");
   } catch (e: any) {
     assert(e instanceof PricingError && e.code === "EMPTY_CART", "1.7 Rejects empty cart submission");

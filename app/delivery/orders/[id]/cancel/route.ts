@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cancelDeliveryOrder } from "@/lib/orders";
+import { getAuthenticatedRider } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +24,14 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const rider = await getAuthenticatedRider(req);
+    if (!rider) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized access. Delivery rider authentication required." },
+        { status: 401, headers: corsHeaders }
+      );
+    }
+
     const { id } = await params;
     const orderId = decodeURIComponent(id);
 
@@ -42,7 +51,7 @@ export async function POST(
       );
     }
 
-    const result = await cancelDeliveryOrder(orderId, String(reason).trim(), partnerName);
+    const result = await cancelDeliveryOrder(orderId, String(reason).trim(), partnerName || rider.fullName);
 
     if (!result.success) {
       return NextResponse.json(

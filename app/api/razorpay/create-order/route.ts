@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
     // ── Server-side price computation — the browser's numbers are ignored ──
     let priced;
     try {
-      priced = priceOrder(items);
+      priced = await priceOrder(items);
     } catch (err) {
       if (err instanceof PricingError) {
         return NextResponse.json<ApiError>(
@@ -174,8 +174,20 @@ export async function POST(req: NextRequest) {
       currency: "INR",
       keyId: getRazorpayPublicKeyId(),
     });
-  } catch (err) {
+  } catch (err: any) {
     console.error("[create-order] error:", err);
+    if (
+      err instanceof PricingError ||
+      err?.name === "OrderConcurrencyError" ||
+      err?.code === "SLOT_CAPACITY_EXCEEDED" ||
+      err?.code === "VARIANT_UNAVAILABLE" ||
+      err?.code === "PRODUCT_UNAVAILABLE"
+    ) {
+      return NextResponse.json<ApiError>(
+        { success: false, error: err.message, code: err.code || "CONCURRENCY_ERROR" },
+        { status: 400 }
+      );
+    }
     const message =
       err instanceof Error && err.message.includes("environment variable")
         ? err.message

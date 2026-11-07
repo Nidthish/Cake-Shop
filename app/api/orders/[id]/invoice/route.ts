@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { orderStore } from "@/lib/orders";
 import { generateInvoiceHtml, generateInvoicePdf } from "@/lib/invoice";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,6 +10,11 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const limiter = rateLimit(req, { limit: 30, windowMs: 60000, endpointKey: "order-invoice" });
+  if (!limiter.allowed && limiter.response) {
+    return limiter.response;
+  }
+
   try {
     const { id } = await params;
     const orderId = decodeURIComponent(id);

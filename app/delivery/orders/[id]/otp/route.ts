@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOrGenerateDeliveryOtp, orderStore } from "@/lib/orders";
+import { getAuthenticatedRider } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,13 +17,28 @@ export async function OPTIONS() {
 
 /**
  * GET /delivery/orders/[id]/otp
- * Retrieve or view current delivery confirmation OTP
+ * Retrieve or view current delivery confirmation OTP (Restricted to Admin / Superadmin)
  */
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const rider = await getAuthenticatedRider(req);
+    if (!rider) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized access." },
+        { status: 401, headers: corsHeaders }
+      );
+    }
+
+    if (rider.role !== "ADMIN" && rider.role !== "SUPERADMIN") {
+      return NextResponse.json(
+        { success: false, error: "Access restricted. The customer must provide the OTP upon delivery." },
+        { status: 403, headers: corsHeaders }
+      );
+    }
+
     const { id } = await params;
     const orderId = decodeURIComponent(id);
 
@@ -62,6 +78,14 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const rider = await getAuthenticatedRider(req);
+    if (!rider) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized access." },
+        { status: 401, headers: corsHeaders }
+      );
+    }
+
     const { id } = await params;
     const orderId = decodeURIComponent(id);
 

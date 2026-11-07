@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
 import { deleteFromR2, isR2Url } from "@/lib/r2";
+import { invalidateProductCache } from "@/lib/products";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -140,6 +141,8 @@ export async function PUT(
         where: { id: productId },
         data: { isActive: body.isActive },
       });
+
+      invalidateProductCache();
 
       return NextResponse.json({
         success: true,
@@ -331,6 +334,8 @@ export async function PUT(
       }
     }
 
+    invalidateProductCache();
+
     return NextResponse.json({
       success: true,
       message: `Product "${updatedProduct.name}" updated successfully in Neon PostgreSQL database!`,
@@ -385,6 +390,8 @@ export async function DELETE(
     await prisma.orderItem.deleteMany({ where: { productId } });
     await prisma.productVariant.deleteMany({ where: { productId } });
     await prisma.product.delete({ where: { id: productId } });
+
+    invalidateProductCache();
 
     return NextResponse.json({
       success: true,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
+import { invalidateProductCache } from "@/lib/products";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -285,6 +286,9 @@ export async function POST(req: NextRequest) {
         },
       });
     }
+
+    // Invalidate product cache so live checkout pricing engine and storefront immediately reflect new cake
+    invalidateProductCache();
 
     return NextResponse.json({
       success: true,

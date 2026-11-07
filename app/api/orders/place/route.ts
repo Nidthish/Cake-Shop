@@ -44,8 +44,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Calculate authoritative price breakdown on server (validates MIN_ORDER_SUBTOTAL of 300)
-    const priced = priceOrder(items);
+    // Calculate authoritative price breakdown on server from live DB/cache (validates MIN_ORDER_SUBTOTAL of 300)
+    const priced = await priceOrder(items);
     const orderId = generateOrderId();
     const deliveryOtp = generateDeliveryOtp();
     const chosenPaymentMethod = paymentMethod === "DIRECT" ? "DIRECT" : "COD";
@@ -129,9 +129,15 @@ export async function POST(req: NextRequest) {
       order,
     });
   } catch (error: any) {
-    if (error instanceof PricingError) {
+    if (
+      error instanceof PricingError ||
+      error?.name === "OrderConcurrencyError" ||
+      error?.code === "SLOT_CAPACITY_EXCEEDED" ||
+      error?.code === "VARIANT_UNAVAILABLE" ||
+      error?.code === "PRODUCT_UNAVAILABLE"
+    ) {
       return NextResponse.json<ApiError>(
-        { success: false, error: error.message, code: error.code },
+        { success: false, error: error.message, code: error.code || "CONCURRENCY_ERROR" },
         { status: 400 }
       );
     }

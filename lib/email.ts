@@ -1,10 +1,11 @@
 import nodemailer from "nodemailer";
 import type { Order } from "@/types";
 import { generateInvoicePdf } from "./invoice";
+import { SITE_URL } from "./site";
 
 /**
  * Configure Nodemailer SMTP Transporter
- * Works 100% FREE with Gmail SMTP (App Password) or any free SMTP server (Resend, Mailtrap, Outlook, Yahoo, SendGrid)
+ * Compatible with Gmail SMTP (App Password) or standard SMTP servers.
  */
 function getTransporter() {
   const host = process.env.SMTP_HOST || "smtp.gmail.com";
@@ -21,7 +22,7 @@ function getTransporter() {
   return nodemailer.createTransport({
     host,
     port,
-    secure: port === 465, // true for 465, false for 587
+    secure: port === 465,
     auth: {
       user,
       pass,
@@ -35,15 +36,116 @@ function getTransporter() {
   });
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// 1. ORDER CONFIRMATION / PLACED EMAIL (WITH OTP, INVOICE & TRACK ORDER LINK)
+// ─────────────────────────────────────────────────────────────────────────────
+
 /**
- * Generate a luxury HTML invoice receipt for Lollipop Cake Shop
+ * Generate a clean plain-text order confirmation email (Zero HTML tags)
+ */
+export function generateOrderConfirmationText(order: Order): string {
+  const trackingUrl = `${SITE_URL}/track-order?orderId=${encodeURIComponent(order.id)}`;
+  const formattedOrderDate = new Date(order.createdAt).toLocaleDateString("en-IN", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+  const deliveryDateFormatted = new Date(order.schedule.date).toLocaleDateString("en-IN", {
+    weekday: "short",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+  const paymentModeLabel =
+    order.paymentMethod === "COD"
+      ? "Cash on Delivery"
+      : order.paymentMethod === "DIRECT"
+      ? "Direct Bakery Order"
+      : "Prepaid Online (Razorpay / UPI / Card)";
+
+  const itemsText = order.items
+    .map((item, idx) => {
+      const eggInfo = item.eggPreference ? ` [${item.eggPreference === "eggless" ? "Eggless" : "With Egg"}]` : "";
+      const offerInfo = item.offer ? ` (Offer: ${item.offer})` : "";
+      const msgInfo = item.cakeMessage ? `\n   Message on Cake: "${item.cakeMessage}"` : "";
+      return `${idx + 1}. ${item.name} (${item.weight}${eggInfo}${offerInfo})\n   Qty: ${item.quantity} x Rs. ${item.unitPrice.toFixed(2)} = Rs. ${item.lineTotal.toFixed(2)}${msgInfo}`;
+    })
+    .join("\n\n");
+
+  return `LOLLIPOP CAKE SHOP — ORDER CONFIRMATION & RECEIPT
+==================================================
+
+Dear ${order.customer.fullName},
+
+Thank you for ordering with Lollipop The Cake Shop! Your order #${order.id} has been confirmed and our master bakers are preparing your freshly handcrafted cakes.
+
+--------------------------------------------------
+🔐 DELIVERY VERIFICATION OTP: ${order.deliveryOtp || "----"}
+Please share this 4-digit security code with our delivery partner upon cake handoff to verify delivery.
+--------------------------------------------------
+
+🚚 TRACK YOUR ORDER LIVE:
+${trackingUrl}
+(Click the link above to view your real-time delivery status, time slot, and order progress on our website)
+
+ORDER DETAILS
+--------------------------------------------------
+Order ID:       ${order.id}
+Order Date:     ${formattedOrderDate}
+Payment Method: ${paymentModeLabel}
+Payment Status: ${order.paymentStatus}
+
+DELIVERY DETAILS
+--------------------------------------------------
+Recipient:      ${order.customer.fullName}
+Phone:          ${order.customer.phone}
+Address:        ${order.address.street}, ${order.address.city} - ${order.address.pincode}
+Delivery Date:  ${deliveryDateFormatted}
+Time Slot:      ${order.schedule.timeSlot}
+Delivery Fee:   Calculated at Rs. 5/km from bakery (payable upon delivery)
+${order.specialInstructions ? `Instructions:   ${order.specialInstructions}\n` : ""}${order.cakeMessage ? `Cake Message:   "${order.cakeMessage}"\n` : ""}
+ORDERED ITEMS
+--------------------------------------------------
+${itemsText}
+
+BILLING BREAKDOWN
+--------------------------------------------------
+Items Subtotal: Rs. ${order.subtotal.toFixed(2)}
+SGST (2.5%):    Rs. ${order.sgst.toFixed(2)}
+CGST (2.5%):    Rs. ${order.cgst.toFixed(2)}
+Total Amount:   Rs. ${order.total.toFixed(2)}
+
+📎 OFFICIAL TAX INVOICE:
+Your official Tax Invoice PDF is attached to this email (Lollipop-Invoice-${order.id}.pdf).
+
+NEED ASSISTANCE?
+--------------------------------------------------
+WhatsApp / Call: +91 96558 88829 / +91 84893 24697 / +91 73737 37810
+Email: trichylollipop@gmail.com
+Website: www.lollipopcakeshop.in
+
+Lollipop Cake Shop • Handcrafted Fresh Daily
+Sanjeevi Nagar & Andar Veedhi, Tiruchirappalli, Tamil Nadu
+`;
+}
+
+/**
+ * Generate a luxury HTML confirmation receipt for Lollipop Cake Shop
  */
 export function generateOrderConfirmationHtml(order: Order): string {
+  const trackingUrl = `${SITE_URL}/track-order?orderId=${encodeURIComponent(order.id)}`;
   const formattedDate = new Date(order.createdAt).toLocaleDateString("en-IN", {
     weekday: "long",
     year: "numeric",
     month: "long",
     day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
   });
 
   const deliveryDateFormatted = new Date(order.schedule.date).toLocaleDateString("en-IN", {
@@ -58,13 +160,13 @@ export function generateOrderConfirmationHtml(order: Order): string {
       (item) => `
       <tr>
         <td style="padding: 14px 16px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; color: #1C0D0A;">
-          <strong style="color: #802B52; font-size: 15px;">${item.name}</strong><br />
+          <strong style="color: #962854; font-size: 15px;">${item.name}</strong><br />
           <span style="font-size: 12px; color: #7A6B72;">
             Weight / Variant: <strong>${item.weight}</strong>
             ${item.eggPreference ? ` | <span style="color: ${item.eggPreference === "eggless" ? "#2E7D32" : "#D97706"}; font-weight: bold;">${item.eggPreference === "eggless" ? "Eggless" : "With Egg"}</span>` : ""}
-            ${item.offer ? ` | <span style="color: #802B52; font-weight: bold;">🎁 Offer: ${item.offer}</span>` : ""}
+            ${item.offer ? ` | <span style="color: #962854; font-weight: bold;">🎁 Offer: ${item.offer}</span>` : ""}
           </span>
-          ${item.cakeMessage ? `<br/><span style="font-size: 12px; color: #802B52; font-style: italic;">🎂 Name / Message on Cake: "${item.cakeMessage}"</span>` : ""}
+          ${item.cakeMessage ? `<br/><span style="font-size: 12px; color: #962854; font-style: italic;">🎂 Name / Message on Cake: "${item.cakeMessage}"</span>` : ""}
         </td>
         <td style="padding: 14px 16px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; color: #1C0D0A; text-align: center; font-weight: bold;">
           ${item.quantity}
@@ -72,7 +174,7 @@ export function generateOrderConfirmationHtml(order: Order): string {
         <td style="padding: 14px 16px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; color: #1C0D0A; text-align: right;">
           ₹${item.unitPrice.toFixed(2)}
         </td>
-        <td style="padding: 14px 16px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; color: #802B52; text-align: right; font-weight: bold;">
+        <td style="padding: 14px 16px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; color: #962854; text-align: right; font-weight: bold;">
           ₹${item.lineTotal.toFixed(2)}
         </td>
       </tr>
@@ -80,7 +182,12 @@ export function generateOrderConfirmationHtml(order: Order): string {
     )
     .join("");
 
-  const paymentModeLabel = order.paymentMethod === "COD" ? "Cash on Delivery / Direct Order" : order.paymentMethod === "DIRECT" ? "Direct Bakery Order" : "Prepaid Online (Razorpay)";
+  const paymentModeLabel =
+    order.paymentMethod === "COD"
+      ? "Cash on Delivery"
+      : order.paymentMethod === "DIRECT"
+      ? "Direct Bakery Order"
+      : "Prepaid Online (Razorpay / UPI / Card)";
 
   return `
   <!DOCTYPE html>
@@ -95,19 +202,19 @@ export function generateOrderConfirmationHtml(order: Order): string {
       <tr>
         <td align="center">
           <!-- Main Container -->
-          <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 650px; background-color: #FFFFFF; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(128, 43, 82, 0.08); border: 1px solid #E6DBCE;">
+          <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 650px; background-color: #FFFFFF; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(150, 40, 84, 0.08); border: 1px solid #E6DBCE;">
             
             <!-- Brand Header -->
             <tr>
-              <td style="background-color: #802B52; padding: 32px 30px; text-align: center; color: #FFFFFF;">
-                <div style="display: inline-block; background-color: rgba(255,255,255,0.15); padding: 8px 18px; border-radius: 50px; font-size: 11px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.3);">
+              <td style="background-color: #962854; padding: 32px 30px; text-align: center; color: #FFFFFF;">
+                <div style="display: inline-block; background-color: rgba(255,255,255,0.18); padding: 8px 18px; border-radius: 50px; font-size: 11px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.35);">
                   ✨ Official Order Receipt
                 </div>
                 <h1 style="margin: 0; font-size: 30px; font-weight: bold; letter-spacing: -0.5px; color: #FFFFFF; font-family: Georgia, serif;">
                   Lollipop Cake Shop
                 </h1>
                 <p style="margin: 6px 0 0 0; font-size: 13px; color: #F1E6DF; font-style: italic;">
-                  Handcrafted Luxury Cakes & Pastries
+                  Handcrafted Luxury Cakes & Pastries • Trichy
                 </p>
               </td>
             </tr>
@@ -128,15 +235,36 @@ export function generateOrderConfirmationHtml(order: Order): string {
             <tr>
               <td style="padding: 24px 30px 0 30px;">
                 <div style="background-color: #FFFDF8; border: 2px dashed #D4AF37; border-radius: 14px; padding: 18px 24px; text-align: center; box-shadow: 0 4px 15px rgba(212, 175, 55, 0.12);">
-                  <div style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #802B52; letter-spacing: 2px; margin-bottom: 6px;">
+                  <div style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #962854; letter-spacing: 2px; margin-bottom: 6px;">
                     🔐 Delivery Verification OTP
                   </div>
-                  <div style="font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #802B52; font-family: 'Courier New', Courier, monospace; margin: 4px 0;">
+                  <div style="font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #962854; font-family: 'Courier New', Courier, monospace; margin: 4px 0;">
                     ${order.deliveryOtp || "----"}
                   </div>
-                  <p style="margin: 6px 0 0 0; font-size: 12px; color: #5C524E; line-height: 1.4;">
-                    Please share this <strong>4-digit security code</strong> with your delivery partner upon cake handoff to confirm delivery.
+                  <p style="margin: 6px 0 0 0; font-size: 12.5px; color: #5C524E; line-height: 1.4;">
+                    Please share this <strong>4-digit security code</strong> with your delivery partner upon cake handoff to verify delivery.
                   </p>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Track My Order CTA Button -->
+            <tr>
+              <td style="padding: 20px 30px 0 30px; text-align: center;">
+                <div style="background-color: #FAF5EE; border-radius: 14px; padding: 18px; border: 1px solid #E6DBCE;">
+                  <div style="font-size: 13px; color: #4A3E39; margin-bottom: 12px; font-weight: 500;">
+                    Want to check your cake preparation or delivery progress?
+                  </div>
+                  <a
+                    href="${trackingUrl}"
+                    target="_blank"
+                    style="display: inline-block; background-color: #962854; color: #FFFFFF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; font-weight: bold; text-decoration: none; padding: 14px 32px; border-radius: 8px; box-shadow: 0 6px 16px rgba(150, 40, 84, 0.28); text-transform: uppercase; letter-spacing: 1px;"
+                  >
+                    🚚 Track My Order Live ➔
+                  </a>
+                  <div style="font-size: 11px; color: #7A6B72; margin-top: 10px;">
+                    Direct link: <a href="${trackingUrl}" style="color: #962854; text-decoration: underline;">${trackingUrl}</a>
+                  </div>
                 </div>
               </td>
             </tr>
@@ -148,22 +276,22 @@ export function generateOrderConfirmationHtml(order: Order): string {
                 <!-- Order & Customer Summary Grid -->
                 <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 25px;">
                   <tr>
-                    <td width="50%" style="vertical-align: top; padding-right: 15px;">
+                    <td width="50%" style="vertical-align: top; padding-right: 12px;">
                       <div style="background-color: #FAF5EE; padding: 16px; border-radius: 12px; border: 1px solid #E6DBCE;">
-                        <span style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #802B52; letter-spacing: 1px; display: block; margin-bottom: 6px;">
-                          📋 Order & Transaction Details
+                        <span style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #962854; letter-spacing: 1px; display: block; margin-bottom: 6px;">
+                          📋 Order & Transaction
                         </span>
                         <div style="font-size: 13px; color: #1C0D0A; line-height: 1.6;">
-                          <strong>Order ID:</strong> <span style="color: #802B52; font-weight: bold;">${order.id}</span><br />
+                          <strong>Order ID:</strong> <span style="color: #962854; font-weight: bold;">#${order.id}</span><br />
                           <strong>Payment Method:</strong> ${paymentModeLabel}<br />
                           <strong>Payment Status:</strong> <span style="background-color: ${order.paymentStatus === "PAID" ? "#E8F5E9" : "#FFF3E0"}; color: ${order.paymentStatus === "PAID" ? "#2E7D32" : "#E65100"}; padding: 2px 8px; border-radius: 4px; font-weight: bold; font-size: 11px;">${order.paymentStatus}</span><br />
                           <strong>Order Date:</strong> ${formattedDate}
                         </div>
                       </div>
                     </td>
-                    <td width="50%" style="vertical-align: top; padding-left: 15px;">
+                    <td width="50%" style="vertical-align: top; padding-left: 12px;">
                       <div style="background-color: #FAF5EE; padding: 16px; border-radius: 12px; border: 1px solid #E6DBCE;">
-                        <span style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #802B52; letter-spacing: 1px; display: block; margin-bottom: 6px;">
+                        <span style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #962854; letter-spacing: 1px; display: block; margin-bottom: 6px;">
                           📍 Delivery Details
                         </span>
                         <div style="font-size: 13px; color: #1C0D0A; line-height: 1.6;">
@@ -171,8 +299,8 @@ export function generateOrderConfirmationHtml(order: Order): string {
                           <strong>Phone:</strong> ${order.customer.phone}<br />
                           <strong>Address:</strong> ${order.address.street}, ${order.address.city} - ${order.address.pincode}<br />
                           <strong>Scheduled Date:</strong> ${deliveryDateFormatted}<br />
-                          <strong>Time Slot:</strong> <span style="color: #802B52; font-weight: bold;">${order.schedule.timeSlot}</span><br />
-                          <span style="font-size: 11px; color: #7A6B72; display: inline-block; margin-top: 4px;">🛵 <strong>Delivery Charge:</strong> Manually calculated at ₹5 per km from our bakery, payable upon delivery.</span>
+                          <strong>Time Slot:</strong> <span style="color: #962854; font-weight: bold;">${order.schedule.timeSlot}</span><br />
+                          <span style="font-size: 11px; color: #7A6B72; display: inline-block; margin-top: 4px;">🛵 <strong>Delivery Charge:</strong> Calculated at ₹5 per km from bakery, payable upon delivery.</span>
                         </div>
                       </div>
                     </td>
@@ -181,8 +309,8 @@ export function generateOrderConfirmationHtml(order: Order): string {
 
                 ${order.cakeMessage || order.specialInstructions ? `
                 <!-- Custom Instructions Banner -->
-                <div style="background-color: #FFF8E7; border: 1px border-[#E6C184]; border-radius: 12px; padding: 14px 18px; margin-bottom: 25px;">
-                  ${order.cakeMessage ? `<div style="font-size: 13px; color: #802B52; margin-bottom: 4px;"><strong>🎂 Custom Message on Cake:</strong> "${order.cakeMessage}"</div>` : ""}
+                <div style="background-color: #FFF8E7; border: 1px solid #E6C184; border-radius: 12px; padding: 14px 18px; margin-bottom: 25px;">
+                  ${order.cakeMessage ? `<div style="font-size: 13px; color: #962854; margin-bottom: 4px;"><strong>🎂 Custom Message on Cake:</strong> "${order.cakeMessage}"</div>` : ""}
                   ${order.specialInstructions ? `<div style="font-size: 13px; color: #5B1E38;"><strong>📝 Bakery Instructions:</strong> ${order.specialInstructions}</div>` : ""}
                 </div>
                 ` : ""}
@@ -195,7 +323,7 @@ export function generateOrderConfirmationHtml(order: Order): string {
                 <!-- Items Table -->
                 <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border-collapse: collapse; border: 1px solid #E6DBCE; border-radius: 12px; overflow: hidden; margin-bottom: 25px;">
                   <thead>
-                    <tr style="background-color: #802B52; color: #FFFFFF;">
+                    <tr style="background-color: #962854; color: #FFFFFF;">
                       <th align="left" style="padding: 12px 16px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Item Description</th>
                       <th align="center" style="padding: 12px 16px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Qty</th>
                       <th align="right" style="padding: 12px 16px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Price</th>
@@ -208,7 +336,7 @@ export function generateOrderConfirmationHtml(order: Order): string {
                 </table>
 
                 <!-- Invoice Breakdown -->
-                <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 30px;">
+                <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 25px;">
                   <tr>
                     <td width="55%"></td>
                     <td width="45%">
@@ -227,29 +355,39 @@ export function generateOrderConfirmationHtml(order: Order): string {
                         </tr>
                         <tr>
                           <td style="padding: 4px 0; font-size: 13px; color: #5B1E38;">Delivery Charge:</td>
-                          <td style="padding: 4px 0; font-size: 13px; color: #802B52; text-align: right; font-weight: bold;">
-                            ₹5 / km (Calculated manually)
+                          <td style="padding: 4px 0; font-size: 13px; color: #962854; text-align: right; font-weight: bold;">
+                            ₹5 / km (Payable upon delivery)
                           </td>
                         </tr>
                         <tr>
                           <td colspan="2" style="padding-top: 10px; border-top: 1px solid #E6DBCE;"></td>
                         </tr>
                         <tr>
-                          <td style="font-size: 16px; font-weight: bold; color: #802B52;">Total Paid:</td>
-                          <td style="font-size: 18px; font-weight: bold; color: #802B52; text-align: right;">₹${order.total.toFixed(2)}</td>
+                          <td style="font-size: 16px; font-weight: bold; color: #962854;">Total Amount:</td>
+                          <td style="font-size: 18px; font-weight: bold; color: #962854; text-align: right;">₹${order.total.toFixed(2)}</td>
                         </tr>
                       </table>
                     </td>
                   </tr>
                 </table>
 
-                <!-- WhatsApp Support Banner -->
+                <!-- Attached Invoice Box -->
+                <div style="background-color: #FAF5EE; border: 1px dashed #962854; border-radius: 12px; padding: 14px 18px; margin-bottom: 25px; text-align: center;">
+                  <span style="font-size: 13px; font-weight: bold; color: #962854;">
+                    📎 Official Tax Invoice PDF Attached
+                  </span>
+                  <p style="margin: 4px 0 0 0; font-size: 12px; color: #5C524E;">
+                    A printable PDF copy of your Tax Invoice (<strong>Lollipop-Invoice-${order.id}.pdf</strong>) has been generated and attached to this email.
+                  </p>
+                </div>
+
+                <!-- Support Helpline Banner -->
                 <div style="background-color: #E8F5E9; border: 1px solid #A5D6A7; border-radius: 12px; padding: 16px; text-align: center;">
                   <span style="font-size: 14px; font-weight: bold; color: #2E7D32;">
                     💬 Need Help or Order Customization?
                   </span>
-                  <p style="margin: 4px 0 0 0; font-size: 12px; color: #1B5E20;">
-                    Contact our pastry support directly on WhatsApp at <strong>+91 9489569661</strong> quoting Order ID <strong>${order.id}</strong>.
+                  <p style="margin: 4px 0 0 0; font-size: 12px; color: #1B5E20; line-height: 1.6;">
+                    Call or WhatsApp our bakery desk directly at <strong>+91 96558 88829</strong> / <strong>+91 84893 24697</strong> / <strong>+91 73737 37810</strong> quoting Order ID <strong>#${order.id}</strong>.
                   </p>
                 </div>
 
@@ -260,10 +398,13 @@ export function generateOrderConfirmationHtml(order: Order): string {
             <tr>
               <td style="background-color: #1C0D0A; padding: 24px 30px; text-align: center; color: #D8C3B3; font-size: 12px;">
                 <p style="margin: 0 0 6px 0; font-weight: bold; color: #FFFFFF; font-size: 13px;">
-                  Lollipop Cake Shop · Handcrafted Fresh Daily
+                  Lollipop The Cake Shop · Handcrafted Fresh Daily
                 </p>
-                <p style="margin: 0;">
-                  Thank you for celebrating your special moments with us!
+                <p style="margin: 0 0 4px 0;">
+                  Trichy Branches: Sanjeevi Nagar &amp; Andar Veedhi
+                </p>
+                <p style="margin: 0; color: #E6C184;">
+                  Website: <a href="https://www.lollipopcakeshop.in" style="color: #E6C184; text-decoration: none;">www.lollipopcakeshop.in</a>
                 </p>
               </td>
             </tr>
@@ -278,9 +419,11 @@ export function generateOrderConfirmationHtml(order: Order): string {
 }
 
 /**
- * Send Order Confirmation Email to the customer
+ * Send Order Confirmation Email to the customer (Includes Invoice PDF & Track Order Link)
  */
-export async function sendOrderConfirmationEmail(order: Order): Promise<{ success: boolean; messageId?: string; error?: string }> {
+export async function sendOrderConfirmationEmail(
+  order: Order
+): Promise<{ success: boolean; messageId?: string; error?: string }> {
   try {
     const toAddress = order.customer?.email?.trim();
     if (!toAddress || !toAddress.includes("@")) {
@@ -296,6 +439,7 @@ export async function sendOrderConfirmationEmail(order: Order): Promise<{ succes
     }
 
     const htmlContent = generateOrderConfirmationHtml(order);
+    const textContent = generateOrderConfirmationText(order);
 
     let pdfAttachment: any = null;
     try {
@@ -313,14 +457,14 @@ export async function sendOrderConfirmationEmail(order: Order): Promise<{ succes
       from: fromAddress,
       to: toAddress,
       replyTo: smtpUser || undefined,
-      subject: `🎂 Order Confirmed! Receipt & Tax Invoice for ${order.id} (Delivery OTP: ${order.deliveryOtp || "----"}) - Lollipop Cake Shop`,
+      subject: `🎂 Order Confirmed! Receipt & Tax Invoice for #${order.id} (OTP: ${order.deliveryOtp || "----"}) - Lollipop Cake Shop`,
+      text: textContent,
       html: htmlContent,
       attachments: pdfAttachment ? [pdfAttachment] : [],
     };
 
     console.log(`📧 [Email Service] Sending confirmation receipt to ${toAddress} for Order ${order.id}...`);
 
-    // If SMTP environment variables are not set, log and return simulated success
     if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
       console.log(`ℹ️ [Email Test Mode] SMTP credentials not set. Simulated email sending to ${toAddress}.`);
       return { success: true, messageId: `test-simulated-${order.id}` };
@@ -328,7 +472,7 @@ export async function sendOrderConfirmationEmail(order: Order): Promise<{ succes
 
     const transporter = getTransporter();
     const info = await transporter.sendMail(mailOptions);
-    console.log(`✅ [Email Service] Sent email successfully! Message ID: ${info.messageId}`);
+    console.log(`✅ [Email Service] Sent confirmation email successfully! Message ID: ${info.messageId}`);
     return { success: true, messageId: info.messageId };
   } catch (error: any) {
     console.error("❌ [Email Service Error] Failed to send email:", error?.message || error);
@@ -336,38 +480,96 @@ export async function sendOrderConfirmationEmail(order: Order): Promise<{ succes
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// 2. ORDER DELIVERED EMAIL (WITH EXACT DELIVERED TIME, NO INVOICE ATTACHED)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Generate a clean plain-text order delivered email (Zero HTML tags)
+ */
+export function generateOrderDeliveredText(order: Order): string {
+  const deliveredDate = order.deliveredAt ? new Date(order.deliveredAt) : new Date();
+  const formattedDeliveredDate = deliveredDate.toLocaleDateString("en-IN", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  const itemsText = order.items
+    .map((item, idx) => {
+      const eggInfo = item.eggPreference ? ` [${item.eggPreference === "eggless" ? "Eggless" : "With Egg"}]` : "";
+      return `${idx + 1}. ${item.name} (${item.weight}${eggInfo}) x ${item.quantity} = Rs. ${item.lineTotal.toFixed(2)}`;
+    })
+    .join("\n");
+
+  return `LOLLIPOP CAKE SHOP — ORDER DELIVERED SUCCESSFULLY
+==================================================
+
+Dear ${order.customer.fullName},
+
+🎉 Great news! Your order #${order.id} has been delivered successfully!
+We hope our freshly baked, handcrafted treats make your special celebration extra sweet and memorable!
+
+DELIVERY SUMMARY
+--------------------------------------------------
+Order Number:     #${order.id}
+Delivered At:     ${formattedDeliveredDate}
+Scheduled Slot:   ${order.schedule?.timeSlot || "Standard Delivery"}
+Delivered To:     ${order.customer.fullName} (${order.customer.phone})
+Delivery Address: ${order.address.street}, ${order.address.city} - ${order.address.pincode}
+${order.deliveryPartnerName ? `Delivery Partner: ${order.deliveryPartnerName} ${order.deliveryPartnerPhone ? `(${order.deliveryPartnerPhone})` : ""}\n` : ""}Security Check:   Verified via Delivery OTP
+Delivery Status:  DELIVERED
+
+DELIVERED ITEMS
+--------------------------------------------------
+${itemsText}
+${order.cakeMessage ? `\nMessage on Cake: "${order.cakeMessage}"\n` : ""}
+Total Amount Paid: Rs. ${order.total.toFixed(2)} (${order.paymentStatus})
+
+✨ HOW WAS YOUR CAKE EXPERIENCE?
+We would love to hear your feedback! Share your celebration photos and reviews with us on WhatsApp at +91 96558 88829 / +91 84893 24697.
+
+NEED ASSISTANCE?
+--------------------------------------------------
+WhatsApp / Call: +91 96558 88829 / +91 84893 24697 / +91 73737 37810
+Email: trichylollipop@gmail.com
+Website: www.lollipopcakeshop.in
+
+Thank you for choosing Lollipop Cake Shop!
+`;
+}
+
 /**
  * Generate a luxury HTML delivery receipt for Lollipop Cake Shop
  */
 export function generateOrderDeliveredHtml(order: Order): string {
-  const formattedDeliveryDate = order.deliveredAt
-    ? new Date(order.deliveredAt).toLocaleDateString("en-IN", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    })
-    : new Date().toLocaleDateString("en-IN", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
+  const deliveredDate = order.deliveredAt ? new Date(order.deliveredAt) : new Date();
+  const formattedDeliveryDate = deliveredDate.toLocaleDateString("en-IN", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
 
   const itemsHtml = order.items
     .map(
       (item) => `
       <tr>
         <td style="padding: 14px 16px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; color: #1C0D0A;">
-          <strong style="color: #802B52; font-size: 15px;">${item.name}</strong><br />
+          <strong style="color: #962854; font-size: 15px;">${item.name}</strong><br />
           <span style="font-size: 12px; color: #7A6B72;">
             Weight / Variant: <strong>${item.weight}</strong>
             ${item.eggPreference ? ` | <span style="color: ${item.eggPreference === "eggless" ? "#2E7D32" : "#D97706"}; font-weight: bold;">${item.eggPreference === "eggless" ? "Eggless" : "With Egg"}</span>` : ""}
-            ${item.offer ? ` | <span style="color: #802B52; font-weight: bold;">🎁 Offer: ${item.offer}</span>` : ""}
+            ${item.offer ? ` | <span style="color: #962854; font-weight: bold;">🎁 Offer: ${item.offer}</span>` : ""}
           </span>
-          ${item.cakeMessage ? `<br/><span style="font-size: 12px; color: #802B52; font-style: italic;">🎂 Name / Message on Cake: "${item.cakeMessage}"</span>` : ""}
+          ${item.cakeMessage ? `<br/><span style="font-size: 12px; color: #962854; font-style: italic;">🎂 Name / Message on Cake: "${item.cakeMessage}"</span>` : ""}
         </td>
         <td style="padding: 14px 16px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; color: #1C0D0A; text-align: center; font-weight: bold;">
           ${item.quantity}
@@ -375,7 +577,7 @@ export function generateOrderDeliveredHtml(order: Order): string {
         <td style="padding: 14px 16px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; color: #1C0D0A; text-align: right;">
           ₹${item.unitPrice.toFixed(2)}
         </td>
-        <td style="padding: 14px 16px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; color: #802B52; text-align: right; font-weight: bold;">
+        <td style="padding: 14px 16px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; color: #962854; text-align: right; font-weight: bold;">
           ₹${item.lineTotal.toFixed(2)}
         </td>
       </tr>
@@ -396,19 +598,19 @@ export function generateOrderDeliveredHtml(order: Order): string {
       <tr>
         <td align="center">
           <!-- Main Container -->
-          <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 650px; background-color: #FFFFFF; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(128, 43, 82, 0.08); border: 1px solid #E6DBCE;">
+          <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 650px; background-color: #FFFFFF; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(150, 40, 84, 0.08); border: 1px solid #E6DBCE;">
             
             <!-- Brand Header -->
             <tr>
-              <td style="background-color: #802B52; padding: 32px 30px; text-align: center; color: #FFFFFF;">
-                <div style="display: inline-block; background-color: rgba(255,255,255,0.15); padding: 8px 18px; border-radius: 50px; font-size: 11px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.3);">
+              <td style="background-color: #962854; padding: 32px 30px; text-align: center; color: #FFFFFF;">
+                <div style="display: inline-block; background-color: rgba(255,255,255,0.18); padding: 8px 18px; border-radius: 50px; font-size: 11px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.35);">
                   ✨ Delivery Complete
                 </div>
                 <h1 style="margin: 0; font-size: 30px; font-weight: bold; letter-spacing: -0.5px; color: #FFFFFF; font-family: Georgia, serif;">
                   Lollipop Cake Shop
                 </h1>
                 <p style="margin: 6px 0 0 0; font-size: 13px; color: #F1E6DF; font-style: italic;">
-                  Handcrafted Luxury Cakes & Pastries
+                  Handcrafted Luxury Cakes & Pastries • Trichy
                 </p>
               </td>
             </tr>
@@ -432,12 +634,13 @@ export function generateOrderDeliveredHtml(order: Order): string {
                   <table width="100%" border="0" cellspacing="0" cellpadding="0">
                     <tr>
                       <td style="font-size: 13px; color: #1C0D0A; line-height: 1.8;">
-                        <strong>Order Number:</strong> <span style="color: #802B52; font-weight: bold;">${order.id}</span><br />
-                        <strong>Delivered At:</strong> ${formattedDeliveryDate}<br />
-                        ${order.schedule?.timeSlot ? `<strong>Scheduled Delivery Time:</strong> <span style="color: #802B52; font-weight: bold;">${order.schedule.timeSlot}</span><br />` : ""}
+                        <strong>Order Number:</strong> <span style="color: #962854; font-weight: bold;">#${order.id}</span><br />
+                        <strong>Delivered At:</strong> <span style="color: #1B5E20; font-weight: bold;">${formattedDeliveryDate}</span><br />
+                        ${order.schedule?.timeSlot ? `<strong>Scheduled Delivery Slot:</strong> <span style="color: #962854; font-weight: bold;">${order.schedule.timeSlot}</span><br />` : ""}
                         <strong>Delivered To:</strong> ${order.customer.fullName} (${order.customer.phone})<br />
                         <strong>Address:</strong> ${order.address.street}, ${order.address.city} - ${order.address.pincode}<br />
                         ${order.deliveryPartnerName ? `<strong>Delivery Partner:</strong> ${order.deliveryPartnerName} ${order.deliveryPartnerPhone ? `(${order.deliveryPartnerPhone})` : ""}<br />` : ""}
+                        <strong>Security Verification:</strong> <span style="color: #1B5E20; font-weight: bold;">Verified via Delivery OTP</span><br />
                         <strong>Status:</strong> <span style="background-color: #E8F5E9; color: #2E7D32; padding: 2px 8px; border-radius: 4px; font-weight: bold; font-size: 11px;">DELIVERED</span>
                       </td>
                     </tr>
@@ -451,7 +654,7 @@ export function generateOrderDeliveredHtml(order: Order): string {
               <td style="padding: 20px 30px 30px 30px;">
                 ${order.cakeMessage ? `
                 <div style="background-color: #FFF8E7; border: 1px solid #E6C184; border-radius: 12px; padding: 12px 16px; margin-bottom: 20px; font-size: 13px;">
-                  <strong style="color: #802B52;">🎂 Message on Cake:</strong> "${order.cakeMessage}"
+                  <strong style="color: #962854;">🎂 Message on Cake:</strong> "${order.cakeMessage}"
                 </div>
                 ` : ""}
 
@@ -463,7 +666,7 @@ export function generateOrderDeliveredHtml(order: Order): string {
                 <!-- Items Table -->
                 <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border-collapse: collapse; border: 1px solid #E6DBCE; border-radius: 12px; overflow: hidden; margin-bottom: 25px;">
                   <thead>
-                    <tr style="background-color: #802B52; color: #FFFFFF;">
+                    <tr style="background-color: #962854; color: #FFFFFF;">
                       <th align="left" style="padding: 12px 16px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Item Description</th>
                       <th align="center" style="padding: 12px 16px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Qty</th>
                       <th align="right" style="padding: 12px 16px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Price</th>
@@ -482,8 +685,12 @@ export function generateOrderDeliveredHtml(order: Order): string {
                     <td width="45%">
                       <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #FAF5EE; padding: 16px; border-radius: 12px; border: 1px solid #E6DBCE;">
                         <tr>
-                          <td style="font-size: 15px; font-weight: bold; color: #802B52;">Total Paid:</td>
-                          <td style="font-size: 17px; font-weight: bold; color: #802B52; text-align: right;">₹${order.total.toFixed(2)}</td>
+                          <td style="font-size: 15px; font-weight: bold; color: #962854;">Total Amount:</td>
+                          <td style="font-size: 17px; font-weight: bold; color: #962854; text-align: right;">₹${order.total.toFixed(2)}</td>
+                        </tr>
+                        <tr>
+                          <td style="font-size: 12px; color: #5B1E38; padding-top: 4px;">Payment Status:</td>
+                          <td style="font-size: 12px; color: #1B5E20; font-weight: bold; text-align: right; padding-top: 4px;">${order.paymentStatus}</td>
                         </tr>
                       </table>
                     </td>
@@ -492,11 +699,11 @@ export function generateOrderDeliveredHtml(order: Order): string {
 
                 <!-- WhatsApp Feedback Banner -->
                 <div style="background-color: #E8F5E9; border: 1px solid #A5D6A7; border-radius: 12px; padding: 16px; text-align: center;">
-                  <span style="font-size: 14px; font-weight: bold; color: #2E7D32;">
+                  <span style="font-size: 14px; font-weight: bold; color: #2E7D32; display: block; margin-bottom: 4px;">
                     ✨ How was your cake experience?
                   </span>
-                  <p style="margin: 4px 0 0 0; font-size: 12px; color: #1B5E20;">
-                    We would love to hear your feedback! Share your photos &amp; reviews on WhatsApp at <strong>+91 9489569661</strong>.
+                  <p style="margin: 0; font-size: 12.5px; color: #1B5E20; line-height: 1.5;">
+                    We would love to hear your feedback! Share your celebration photos &amp; reviews with us on WhatsApp at <strong>+91 96558 88829</strong> / <strong>+91 84893 24697</strong>.
                   </p>
                 </div>
 
@@ -507,10 +714,13 @@ export function generateOrderDeliveredHtml(order: Order): string {
             <tr>
               <td style="background-color: #1C0D0A; padding: 24px 30px; text-align: center; color: #D8C3B3; font-size: 12px;">
                 <p style="margin: 0 0 6px 0; font-weight: bold; color: #FFFFFF; font-size: 13px;">
-                  Lollipop Cake Shop · Handcrafted Fresh Daily
+                  Lollipop The Cake Shop · Handcrafted Fresh Daily
                 </p>
-                <p style="margin: 0;">
-                  Thank you for letting us be a part of your celebrations!
+                <p style="margin: 0 0 4px 0;">
+                  Trichy Branches: Sanjeevi Nagar &amp; Andar Veedhi
+                </p>
+                <p style="margin: 0; color: #E6C184;">
+                  Website: <a href="https://www.lollipopcakeshop.in" style="color: #E6C184; text-decoration: none;">www.lollipopcakeshop.in</a>
                 </p>
               </td>
             </tr>
@@ -525,9 +735,11 @@ export function generateOrderDeliveredHtml(order: Order): string {
 }
 
 /**
- * Send Order Delivered Email to customer (Without invoice - invoice is sent only on order confirmation)
+ * Send Order Delivered Email to customer (Without invoice - invoice is sent only on order placement)
  */
-export async function sendOrderDeliveredEmail(order: Order): Promise<{ success: boolean; messageId?: string; error?: string }> {
+export async function sendOrderDeliveredEmail(
+  order: Order
+): Promise<{ success: boolean; messageId?: string; error?: string }> {
   try {
     const toAddress = order.customer?.email?.trim();
     if (!toAddress || !toAddress.includes("@")) {
@@ -543,14 +755,16 @@ export async function sendOrderDeliveredEmail(order: Order): Promise<{ success: 
     }
 
     const htmlContent = generateOrderDeliveredHtml(order);
+    const textContent = generateOrderDeliveredText(order);
 
     const mailOptions = {
       from: fromAddress,
       to: toAddress,
       replyTo: smtpUser || undefined,
-      subject: `🎉 Your Order is Delivered Successfully! - Order ${order.id} | Lollipop Cake Shop`,
+      subject: `🎉 Your Order #${order.id} is Delivered Successfully! - Lollipop Cake Shop`,
+      text: textContent,
       html: htmlContent,
-      attachments: [], // Invoices are sent exclusively upon Order Confirmation, not delivery
+      attachments: [], // No invoice attached on delivery
     };
 
     console.log(`📧 [Email Service] Sending delivery confirmation email to ${toAddress} for Order ${order.id}...`);
@@ -570,9 +784,10 @@ export async function sendOrderDeliveredEmail(order: Order): Promise<{ success: 
   }
 }
 
-/**
- * Interface for order cancellation email
- */
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. ORDER CANCELLED EMAIL (CLEARLY EXPLAINED REASON & REFUND, NO INVOICE)
+// ─────────────────────────────────────────────────────────────────────────────
+
 export interface OrderCancelledEmailData {
   orderId: string;
   orderNumber?: string;
@@ -600,6 +815,72 @@ export interface OrderCancelledEmailData {
 }
 
 /**
+ * Generate clean plain-text order cancellation email (Zero HTML tags)
+ */
+export function generateOrderCancelledText(data: OrderCancelledEmailData): string {
+  const isCod =
+    data.paymentMethod.toUpperCase() === "COD" ||
+    data.paymentMethod.toUpperCase().includes("CASH");
+
+  const itemsText = (data.items && data.items.length > 0)
+    ? data.items
+        .map((item, idx) => {
+          const weightInfo = item.weight ? ` (${item.weight})` : "";
+          const total = item.lineTotal || (item.unitPrice || 0) * (item.quantity || 1);
+          return `${idx + 1}. ${item.name}${weightInfo} x ${item.quantity} = Rs. ${total.toFixed(2)}`;
+        })
+        .join("\n")
+    : "";
+
+  const refundDetailsText = !isCod
+    ? `REFUND & PAYMENT INFORMATION
+--------------------------------------------------
+Original Payment Mode: Online Prepaid (${data.paymentMethod || "Razorpay / UPI / Cards"})
+Refund Amount:         Rs. ${data.totalAmount.toFixed(2)}
+Refund Status:         ${data.refundStatus === "REFUNDED" ? "Refund Initiated via Razorpay" : "Refund Initiated"}${data.refundId ? `\nGateway Refund ID:     ${data.refundId}` : ""}
+
+⏱️ REFUND SETTLEMENT TIMELINE:
+Your full refund of Rs. ${data.totalAmount.toFixed(2)} has been initiated back to your original source payment account (UPI / Bank Account / Card). According to Reserve Bank of India (RBI) and banking gateway standard settlement cycles, the funds will reflect in your account within 5 to 7 business days.`
+    : `PAYMENT STATUS
+--------------------------------------------------
+Payment Method: Cash on Delivery (COD)
+Order Amount:   Rs. ${data.totalAmount.toFixed(2)}
+Note: Since this order was scheduled under Cash on Delivery, no payment was collected from you, and therefore no refund is required.`;
+
+  return `LOLLIPOP CAKE SHOP — ORDER CANCELLATION NOTICE
+==================================================
+
+Dear ${data.customerName},
+
+We regret to inform you that your order #${data.orderNumber || data.orderId} has been cancelled by our store management. Below are the complete cancellation and refund details.
+
+--------------------------------------------------
+📋 REASON FOR CANCELLATION:
+"${data.cancellationReason || "Cancelled by store management"}"
+--------------------------------------------------
+
+${refundDetailsText}
+
+CANCELLED ORDER SUMMARY
+--------------------------------------------------
+Order ID:       #${data.orderNumber || data.orderId}
+Customer:       ${data.customerName}${data.customerPhone ? ` (${data.customerPhone})` : ""}
+${data.streetAddress ? `Address:        ${data.streetAddress}, ${data.city || ""} - ${data.pincode || ""}\n` : ""}${data.deliveryDate ? `Scheduled Date: ${new Date(data.deliveryDate).toLocaleDateString("en-IN")}\n` : ""}${data.deliveryTimeSlot ? `Time Slot:      ${data.deliveryTimeSlot}\n` : ""}Total Amount:   Rs. ${data.totalAmount.toFixed(2)}
+Status:         CANCELLED
+${itemsText ? `\nCANCELLED ITEMS:\n${itemsText}\n` : ""}
+NEED HELP OR WISH TO REORDER?
+--------------------------------------------------
+If you have any questions regarding your cancellation or refund, or if you would like to place a new order, our team is always ready to assist you:
+WhatsApp / Call: +91 96558 88829 / +91 84893 24697 / +91 73737 37810
+Email: trichylollipop@gmail.com
+Website: www.lollipopcakeshop.in
+
+Thank you for your understanding.
+Lollipop Cake Shop • Handcrafted Fresh Daily
+`;
+}
+
+/**
  * Generate a luxury HTML email for Order Cancellation & Refund Details
  */
 export function generateOrderCancelledHtml(data: OrderCancelledEmailData): string {
@@ -613,9 +894,9 @@ export function generateOrderCancelledHtml(data: OrderCancelledEmailData): strin
         (item) => `
         <tr>
           <td style="padding: 12px 14px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 13px; color: #1C0D0A;">
-            <strong style="color: #802B52; font-size: 14px;">${item.name}</strong>
+            <strong style="color: #962854; font-size: 14px;">${item.name}</strong>
             ${item.weight ? `<br/><span style="font-size: 12px; color: #7A6B72;">Weight / Variant: ${item.weight}</span>` : ""}
-            ${item.cakeMessage ? `<br/><span style="font-size: 11px; color: #802B52; font-style: italic;">🎂 Message: "${item.cakeMessage}"</span>` : ""}
+            ${item.cakeMessage ? `<br/><span style="font-size: 11px; color: #962854; font-style: italic;">🎂 Message: "${item.cakeMessage}"</span>` : ""}
           </td>
           <td style="padding: 12px 14px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 13px; color: #1C0D0A; text-align: center; font-weight: bold;">
             ${item.quantity}
@@ -623,7 +904,7 @@ export function generateOrderCancelledHtml(data: OrderCancelledEmailData): strin
           <td style="padding: 12px 14px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 13px; color: #1C0D0A; text-align: right;">
             ₹${(item.unitPrice || 0).toFixed(2)}
           </td>
-          <td style="padding: 12px 14px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 13px; color: #802B52; text-align: right; font-weight: bold;">
+          <td style="padding: 12px 14px; border-bottom: 1px solid #F1E6DF; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 13px; color: #962854; text-align: right; font-weight: bold;">
             ₹${(item.lineTotal || (item.unitPrice || 0) * (item.quantity || 1)).toFixed(2)}
           </td>
         </tr>
@@ -645,19 +926,19 @@ export function generateOrderCancelledHtml(data: OrderCancelledEmailData): strin
       <tr>
         <td align="center">
           <!-- Main Container -->
-          <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 650px; background-color: #FFFFFF; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(128, 43, 82, 0.08); border: 1px solid #E6DBCE;">
+          <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 650px; background-color: #FFFFFF; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(150, 40, 84, 0.08); border: 1px solid #E6DBCE;">
             
             <!-- Brand Header -->
             <tr>
-              <td style="background-color: #802B52; padding: 30px 28px; text-align: center; color: #FFFFFF;">
-                <div style="display: inline-block; background-color: rgba(255,255,255,0.15); padding: 7px 16px; border-radius: 50px; font-size: 11px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.3);">
-                  Order Update Notice
+              <td style="background-color: #962854; padding: 30px 28px; text-align: center; color: #FFFFFF;">
+                <div style="display: inline-block; background-color: rgba(255,255,255,0.18); padding: 7px 16px; border-radius: 50px; font-size: 11px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.35);">
+                  Order Cancellation Notice
                 </div>
                 <h1 style="margin: 0; font-size: 28px; font-weight: bold; letter-spacing: -0.5px; color: #FFFFFF; font-family: Georgia, serif;">
                   Lollipop Cake Shop
                 </h1>
                 <p style="margin: 6px 0 0 0; font-size: 13px; color: #F1E6DF; font-style: italic;">
-                  Handcrafted Luxury Cakes & Pastries
+                  Handcrafted Luxury Cakes & Pastries • Trichy
                 </p>
               </td>
             </tr>
@@ -669,7 +950,7 @@ export function generateOrderCancelledHtml(data: OrderCancelledEmailData): strin
                   ❌ Order #${data.orderNumber || data.orderId} Has Been Cancelled
                 </div>
                 <div style="font-size: 13px; color: #9F1239; line-height: 1.5;">
-                  We regret to inform you that your order has been cancelled by our store management. Below are the cancellation details and refund status.
+                  We regret to inform you that your order has been cancelled by our store management. Below are the complete cancellation details and refund status.
                 </div>
               </td>
             </tr>
@@ -680,7 +961,7 @@ export function generateOrderCancelledHtml(data: OrderCancelledEmailData): strin
                 
                 <!-- Reason for Cancellation Box -->
                 <div style="background-color: #FFF8E7; border: 1.5px dashed #E6C184; border-radius: 14px; padding: 18px 20px; margin-bottom: 24px;">
-                  <div style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #802B52; letter-spacing: 1.5px; margin-bottom: 6px;">
+                  <div style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #962854; letter-spacing: 1.5px; margin-bottom: 6px;">
                     📋 Reason for Cancellation
                   </div>
                   <div style="font-size: 15px; font-weight: 600; color: #1C0D0A; line-height: 1.5; font-style: italic;">
@@ -745,7 +1026,7 @@ export function generateOrderCancelledHtml(data: OrderCancelledEmailData): strin
                     <strong>Payment Method:</strong> Cash on Delivery (COD)<br />
                     <strong>Order Amount:</strong> ₹${data.totalAmount.toFixed(2)}<br />
                     <span style="color: #64748B; font-size: 12px; display: inline-block; margin-top: 6px;">
-                      ℹ️ Since this order was placed under Cash on Delivery, no payment was collected from you, and therefore no refund is required.
+                      ℹ️ Since this order was scheduled under Cash on Delivery, no payment was collected from you, and therefore no refund is required.
                     </span>
                   </div>
                 </div>
@@ -757,7 +1038,7 @@ export function generateOrderCancelledHtml(data: OrderCancelledEmailData): strin
                   <tr>
                     <td width="50%" style="vertical-align: top; padding-right: 10px;">
                       <div style="background-color: #FAF5EE; padding: 14px; border-radius: 12px; border: 1px solid #E6DBCE;">
-                        <span style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #802B52; letter-spacing: 1px; display: block; margin-bottom: 6px;">
+                        <span style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #962854; letter-spacing: 1px; display: block; margin-bottom: 6px;">
                           👤 Customer Info
                         </span>
                         <div style="font-size: 12.5px; color: #1C0D0A; line-height: 1.6;">
@@ -769,11 +1050,11 @@ export function generateOrderCancelledHtml(data: OrderCancelledEmailData): strin
                     </td>
                     <td width="50%" style="vertical-align: top; padding-left: 10px;">
                       <div style="background-color: #FAF5EE; padding: 14px; border-radius: 12px; border: 1px solid #E6DBCE;">
-                        <span style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #802B52; letter-spacing: 1px; display: block; margin-bottom: 6px;">
+                        <span style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #962854; letter-spacing: 1px; display: block; margin-bottom: 6px;">
                           📦 Order Summary
                         </span>
                         <div style="font-size: 12.5px; color: #1C0D0A; line-height: 1.6;">
-                          Order #: <strong style="color: #802B52;">${data.orderNumber || data.orderId}</strong><br />
+                          Order #: <strong style="color: #962854;">#${data.orderNumber || data.orderId}</strong><br />
                           Total: <strong>₹${data.totalAmount.toFixed(2)}</strong><br />
                           Status: <span style="background-color: #FFE4E6; color: #BE123C; padding: 1px 6px; border-radius: 4px; font-weight: bold; font-size: 11px;">CANCELLED</span>
                         </div>
@@ -787,13 +1068,13 @@ export function generateOrderCancelledHtml(data: OrderCancelledEmailData): strin
                     ? `
                 <!-- Ordered Items Table Header -->
                 <h3 style="margin: 0 0 10px 0; font-size: 15px; font-weight: bold; color: #5B1E38; font-family: Georgia, serif;">
-                  🎂 Cancelled Order Items
+                  🎂 Cancelled Items
                 </h3>
 
                 <!-- Items Table -->
                 <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border-collapse: collapse; border: 1px solid #E6DBCE; border-radius: 12px; overflow: hidden; margin-bottom: 24px;">
                   <thead>
-                    <tr style="background-color: #802B52; color: #FFFFFF;">
+                    <tr style="background-color: #962854; color: #FFFFFF;">
                       <th align="left" style="padding: 10px 14px; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Item</th>
                       <th align="center" style="padding: 10px 14px; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Qty</th>
                       <th align="right" style="padding: 10px 14px; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Price</th>
@@ -808,13 +1089,13 @@ export function generateOrderCancelledHtml(data: OrderCancelledEmailData): strin
                     : ""
                 }
 
-                <!-- WhatsApp & Help Support Banner -->
+                <!-- Support Helpline Banner -->
                 <div style="background-color: #E8F5E9; border: 1px solid #A5D6A7; border-radius: 12px; padding: 16px; text-align: center;">
                   <span style="font-size: 13.5px; font-weight: bold; color: #2E7D32; display: block; margin-bottom: 4px;">
-                    💬 Questions or Need to Place a New Order?
+                    💬 Questions or Need to Place a Replacement Order?
                   </span>
                   <p style="margin: 0; font-size: 12px; color: #1B5E20; line-height: 1.5;">
-                    Contact our bakery team directly on WhatsApp at <strong>+91 9489569661</strong> or call <strong>+91 84893 24697</strong>. We are always ready to assist you!
+                    Contact our bakery team directly on WhatsApp or Call: <strong>+91 96558 88829</strong> / <strong>+91 84893 24697</strong> / <strong>+91 73737 37810</strong>. We are always ready to assist you!
                   </p>
                 </div>
 
@@ -825,10 +1106,13 @@ export function generateOrderCancelledHtml(data: OrderCancelledEmailData): strin
             <tr>
               <td style="background-color: #1C0D0A; padding: 22px 28px; text-align: center; color: #D8C3B3; font-size: 12px;">
                 <p style="margin: 0 0 4px 0; font-weight: bold; color: #FFFFFF; font-size: 13px;">
-                  Lollipop Cake Shop · Handcrafted Fresh Daily
+                  Lollipop The Cake Shop · Handcrafted Fresh Daily
                 </p>
-                <p style="margin: 0;">
-                  Thank you for your understanding. We look forward to serving you again soon!
+                <p style="margin: 0 0 4px 0;">
+                  Trichy Branches: Sanjeevi Nagar &amp; Andar Veedhi
+                </p>
+                <p style="margin: 0; color: #E6C184;">
+                  Website: <a href="https://www.lollipopcakeshop.in" style="color: #E6C184; text-decoration: none;">www.lollipopcakeshop.in</a>
                 </p>
               </td>
             </tr>
@@ -843,7 +1127,7 @@ export function generateOrderCancelledHtml(data: OrderCancelledEmailData): strin
 }
 
 /**
- * Send Order Cancelled Email to customer with reason and refund timing
+ * Send Order Cancelled Email to customer with reason, refund explanation & helpline (No invoice attached)
  */
 export async function sendOrderCancelledEmail(
   data: OrderCancelledEmailData
@@ -863,14 +1147,16 @@ export async function sendOrderCancelledEmail(
     }
 
     const htmlContent = generateOrderCancelledHtml(data);
+    const textContent = generateOrderCancelledText(data);
 
     const mailOptions = {
       from: fromAddress,
       to: toAddress,
       replyTo: smtpUser || undefined,
       subject: `❌ Order #${data.orderNumber || data.orderId} Cancelled - Lollipop Cake Shop`,
+      text: textContent,
       html: htmlContent,
-      attachments: [],
+      attachments: [], // No invoice attached on cancellation
     };
 
     console.log(`📧 [Email Service] Sending cancellation email to ${toAddress} for Order ${data.orderNumber || data.orderId}...`);
@@ -889,4 +1175,3 @@ export async function sendOrderCancelledEmail(
     return { success: false, error: error?.message || "Email sending failed" };
   }
 }
-

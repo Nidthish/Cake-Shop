@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAndDeliverOrder } from "@/lib/orders";
+import { getAuthenticatedRider } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +24,14 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const rider = await getAuthenticatedRider(req);
+    if (!rider) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized access. Delivery rider authentication required." },
+        { status: 401, headers: corsHeaders }
+      );
+    }
+
     const { id } = await params;
     const orderId = decodeURIComponent(id);
 
@@ -35,9 +44,17 @@ export async function POST(
 
     const { otp, partnerName, partnerPhone, bypassOtp } = body;
 
+    // Only administrators are permitted to authorize an OTP bypass
+    if (bypassOtp && rider.role !== "ADMIN" && rider.role !== "SUPERADMIN") {
+      return NextResponse.json(
+        { success: false, error: "Only administrators can authorize an OTP bypass." },
+        { status: 403, headers: corsHeaders }
+      );
+    }
+
     const result = await verifyAndDeliverOrder(orderId, {
       otp: otp ? String(otp).trim() : undefined,
-      partnerName,
+      partnerName: partnerName || rider.fullName,
       partnerPhone,
       bypassOtp: Boolean(bypassOtp),
     });

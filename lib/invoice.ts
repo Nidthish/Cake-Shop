@@ -323,7 +323,7 @@ export function generateInvoiceHtml(order: Order, options: { autoPrint?: boolean
         <div class="brand-contact">
           Tiruchirappalli, Tamil Nadu &bull; Pin: 620001<br />
           Helpline / WhatsApp: +91 9489569661<br />
-          Website: https://lollipop-kart.vercel.app &bull; FSSAI Lic: 22423000000000
+          Website: www.lollipopcakeshop.in &bull; FSSAI Lic: 22423000000000
         </div>
       </div>
       <div class="invoice-badge-box">
@@ -465,7 +465,7 @@ export function generateInvoicePdf(order: Order): Uint8Array {
   doc.setFontSize(7.5);
   doc.setTextColor(80, 80, 80);
   doc.text("Tiruchirappalli, Tamil Nadu  |  Helpline / WhatsApp: +91 9489569661", margin, y + 25);
-  doc.text("Website: https://lollipop-kart.vercel.app  |  FSSAI Lic: 22423000000000", margin, y + 36);
+  doc.text("Website: www.lollipopcakeshop.in  |  FSSAI Lic: 22423000000000", margin, y + 36);
 
   // Right Side: TAX INVOICE
   doc.setFont("helvetica", "bold");

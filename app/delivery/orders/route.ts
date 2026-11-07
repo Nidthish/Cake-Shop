@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getNeonSql } from "@/lib/neon";
 import { prisma } from "@/lib/prisma";
+import { getAuthenticatedRider } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -95,6 +96,14 @@ function formatDeliveryOrder(o: any, items: any[] = []) {
  */
 export async function GET(req: NextRequest) {
   try {
+    const rider = await getAuthenticatedRider(req);
+    if (!rider) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized access. Delivery rider authentication required." },
+        { status: 401, headers: corsHeaders }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const statusParam = (searchParams.get("status") || "ALL").toUpperCase();
     const searchParam = searchParams.get("search")?.trim() || "";

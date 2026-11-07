@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { verifyPaymentSignature } from "@/lib/razorpay";
+import { verifyPaymentSignature, createRazorpayRefund, isRazorpayConfigured } from "@/lib/razorpay";
 import { orderStore } from "@/lib/orders";
 import { sendOrderConfirmationEmail } from "@/lib/email";
 import type { ApiError } from "@/types";
@@ -86,11 +86,89 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const updated = await orderStore.update(orderId, {
-      paymentStatus: "PAID",
-      orderStatus: "CONFIRMED",
-      razorpayPaymentId: razorpay_payment_id,
-    });
+    let updated: any = null;
+    try {
+      // Execute Atomic Database Transaction to mark Order CONFIRMED and Payment PAID
+      const { prisma } = await import("@/lib/prisma");
+      await prisma.$transaction(
+        async (tx) => {
+          // 1. Update Order status
+          await tx.order.update({
+            where: { orderNumber: orderId },
+            data: { status: "CONFIRMED" },
+          });
+
+          // 2. Update Payment record
+          await tx.payment.updateMany({
+            where: {
+              OR: [
+                { razorpayOrderId: razorpay_order_id },
+                { order: { orderNumber: orderId } },
+              ],
+            },
+            data: {
+              paymentStatus: "PAID",
+              razorpayPaymentId: razorpay_payment_id,
+              paidAt: new Date(),
+            },
+          });
+        },
+        { timeout: 10000 }
+      );
+
+      updated = await orderStore.update(orderId, {
+        paymentStatus: "PAID",
+        orderStatus: "CONFIRMED",
+        razorpayPaymentId: razorpay_payment_id,
+      });
+    } catch (dbError: any) {
+      console.error("🚨 [Payment Confirmation Rollback]:", dbError);
+
+      // --- CRITICAL FAIL-SAFE: AUTOMATIC INSTANT RAZORPAY REFUND ---
+      // If the customer was charged by Razorpay (signature verified) BUT the database transaction
+      // encountered an unrecoverable failure / rollback, immediately refund the customer's money!
+      if (isRazorpayConfigured()) {
+        try {
+          console.log(`⚡ [Auto-Refund] Initiating immediate Razorpay refund for Payment ID ${razorpay_payment_id} (Amount: ₹${order.total})...`);
+          const refund = await createRazorpayRefund(razorpay_payment_id, {
+            amountInRupees: order.total,
+            notes: {
+              orderNumber: order.id,
+              reason: "Automated refund: Database transaction failed during order confirmation",
+            },
+            speed: "optimum",
+          });
+
+          console.log(`✅ [Auto-Refund Success] Refund ID: ${refund.id}`);
+
+          // Mark payment record as refunded
+          await orderStore.update(orderId, {
+            paymentStatus: "REFUNDED",
+            orderStatus: "CANCELLED",
+            cancellationReason: `Auto-refunded: DB transaction error (${refund.id})`,
+          }).catch(() => {});
+
+          return NextResponse.json({
+            success: false,
+            error: `Your payment of ₹${order.total} was debited by your bank, but our order confirmation system experienced a temporary database error. A full refund has been automatically initiated to your original payment method (Refund ID: ${refund.id}).`,
+            code: "TRANSACTION_ROLLBACK_AUTO_REFUNDED",
+            refundId: refund.id,
+            orderId: order.id,
+          }, { status: 409 });
+        } catch (refundErr: any) {
+          console.error("🚨 [Auto-Refund Critical Failure]:", refundErr);
+        }
+      }
+
+      return NextResponse.json<ApiError>(
+        {
+          success: false,
+          error: "Order confirmation failed after payment. Our team will verify and reconcile your transaction.",
+          code: "ORDER_CONFIRMATION_FAILED",
+        },
+        { status: 500 }
+      );
+    }
 
     if (updated) {
       // Trigger automatic receipt & invoice email (awaited with timeout to prevent serverless freeze)
@@ -106,7 +184,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      orderId: updated!.id,
+      orderId: updated ? updated.id : order.id,
       alreadyProcessed: false,
     });
   } catch (err) {

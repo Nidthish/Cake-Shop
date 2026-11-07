@@ -9,10 +9,17 @@ export interface Branch {
   address: string;
   hours: string;
   phone: string;
+  phones: string[];
   lat: number;
   lng: number;
   mapsUrl: string;
 }
+
+const SUPPORT_PHONES = [
+  "+91 84893 24697",
+  "+91 96558 88829",
+  "+91 73737 37810",
+];
 
 const BRANCHES: Branch[] = [
   {
@@ -20,7 +27,8 @@ const BRANCHES: Branch[] = [
     name: "Lollipop The Cake Shop — Branch 1 (Sanjeevi Nagar)",
     address: "Sanjeevi Nagar Main Rd, Saravana Nagar, Sanjeevi Nagar, Tiruchirappalli, Tamil Nadu 620002",
     hours: "10:00 AM – 10:00 PM (Open Daily)",
-    phone: "+91 96558 88829",
+    phone: "+91 84893 24697",
+    phones: SUPPORT_PHONES,
     lat: 10.835,
     lng: 78.702,
     mapsUrl: "https://maps.app.goo.gl/ngnZyn7GuqFfxaaw5",
@@ -30,7 +38,8 @@ const BRANCHES: Branch[] = [
     name: "Lollipop The Cake Shop — Branch 2 (Andar Veedhi)",
     address: "150, N Andar St, Tiruchirappalli, Tamil Nadu 620002",
     hours: "10:00 AM – 10:00 PM (Open Daily)",
-    phone: "+91 96558 88829",
+    phone: "+91 84893 24697",
+    phones: SUPPORT_PHONES,
     lat: 10.8285,
     lng: 78.6948,
     mapsUrl: "https://maps.app.goo.gl/JbPYv92uBmfUy9RY9",
@@ -163,15 +172,25 @@ export default function BranchSection() {
                       <dt className="font-bold text-white">Hours:</dt>
                       <dd>{b.hours}</dd>
                     </div>
-                    <div className="flex gap-2">
-                      <dt className="font-bold text-white">Phone:</dt>
-                      <dd>
-                        <a
-                          href={`tel:${b.phone.replace(/\s/g, "")}`}
-                          className="text-[#E6C184] hover:underline font-bold"
-                        >
-                          {b.phone}
-                        </a>
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                      <dt className="font-bold text-white shrink-0">Phone:</dt>
+                      <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {b.phones.map((phone, idx) => (
+                          <span key={phone} className="inline-flex items-center">
+                            <a
+                              href={`tel:${phone.replace(/\s/g, "")}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-[#E6C184] hover:underline font-bold whitespace-nowrap"
+                            >
+                              {phone}
+                            </a>
+                            {idx < b.phones.length - 1 && (
+                              <span className="text-white/40 ml-2" aria-hidden="true">
+                                /
+                              </span>
+                            )}
+                          </span>
+                        ))}
                       </dd>
                     </div>
                   </dl>

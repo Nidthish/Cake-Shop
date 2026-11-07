@@ -58,7 +58,7 @@ const FAQS = [
   },
   {
     q: "How can I contact Lollipop The Cake Shop for enquiries?",
-    a: "You can contact Lollipop The Cake Shop directly at +91 96558 88829 or through the contact details available above for all enquiries.",
+    a: "You can contact Lollipop The Cake Shop directly at +91 84893 24697 / +91 96558 88829 / +91 73737 37810 or through the contact details available above for all enquiries.",
   },
   {
     q: "What payment methods do you accept?",

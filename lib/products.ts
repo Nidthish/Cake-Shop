@@ -147,6 +147,54 @@ export function normalizeProductImage(rawImage: string | null | undefined, name?
   return img;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// 1. In-Memory Live Catalog Cache (Eliminates Split-Brain)
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface CatalogCache {
+  data: Product[] | null;
+  timestamp: number;
+}
+const CACHE_TTL_MS = 60 * 1000; // 60 seconds Time-To-Live
+
+const globalForCatalog = globalThis as unknown as {
+  __lollipopCatalogCache?: CatalogCache;
+};
+
+const catalogCache: CatalogCache =
+  globalForCatalog.__lollipopCatalogCache ??
+  (globalForCatalog.__lollipopCatalogCache = {
+    data: null,
+    timestamp: 0,
+  });
+
+/**
+ * Invalidate the live product catalog cache across server memory.
+ * Called automatically when an admin creates, updates, pauses, or deletes a product.
+ */
+export function invalidateProductCache(): void {
+  catalogCache.data = null;
+  catalogCache.timestamp = 0;
+  console.log("🔄 [Catalog Cache] In-memory catalog cache invalidated.");
+}
+
+/**
+ * Returns the warm in-memory catalog from Neon PostgreSQL.
+ * Refreshes automatically every 60s or immediately upon admin invalidation.
+ */
+export async function getCachedCatalog(): Promise<Product[]> {
+  const now = Date.now();
+  if (catalogCache.data && catalogCache.data.length > 0 && now - catalogCache.timestamp < CACHE_TTL_MS) {
+    return catalogCache.data;
+  }
+  const fresh = await getDbProducts();
+  if (fresh && fresh.length > 0) {
+    catalogCache.data = fresh;
+    catalogCache.timestamp = now;
+  }
+  return fresh;
+}
+
 /**
  * Fetch live active products from Neon PostgreSQL database.
  * Uses direct Neon serverless driver with auto-retry and Prisma Client fallback.
@@ -540,7 +588,9 @@ export function getProductsByCategory(cat?: string | null, customSource?: Produc
 export function getProductById(id?: string | null, customSource?: Product[]): Product | null {
   if (!id || !id.trim()) return null;
   const clean = id.toLowerCase().trim();
-  const source = customSource && customSource.length > 0 ? customSource : PRODUCTS_DATA;
+  const source = customSource && customSource.length > 0 
+    ? customSource 
+    : (catalogCache.data && catalogCache.data.length > 0 ? catalogCache.data : PRODUCTS_DATA);
 
   let found = source.find(
     (p) => p.id === clean || p.id.toLowerCase() === clean
@@ -558,7 +608,104 @@ export function getProductById(id?: string | null, customSource?: Product[]): Pr
   );
   if (found) return found;
 
+  if (source !== PRODUCTS_DATA) {
+    return getProductById(id, PRODUCTS_DATA);
+  }
+
   return null;
+}
+
+/**
+ * Asynchronously resolves an authoritative product directly from the live database
+ * (or warm in-memory cache), ensuring newly added cakes or modified prices in PostgreSQL
+ * are immediately honored by the server-side pricing engine.
+ */
+export async function getAuthoritativeProduct(id?: string | null): Promise<Product | null> {
+  if (!id || !id.trim()) return null;
+  const clean = id.trim();
+
+  // 1. Try warm catalog cache first (<1ms)
+  const catalog = await getCachedCatalog();
+  const cached = getProductById(clean, catalog);
+  if (cached) return cached;
+
+  // 2. Direct single-product query from Neon/Prisma for newly created items
+  try {
+    const { prisma } = await import("./prisma");
+    const isNumeric = /^\d+$/.test(clean);
+    const dbP = await prisma.product.findFirst({
+      where: {
+        AND: [
+          { isActive: true },
+          {
+            OR: [
+              ...(isNumeric ? [{ id: BigInt(clean) }] : []),
+              { slug: clean },
+              { productCode: clean },
+              { name: { equals: clean, mode: "insensitive" } },
+            ],
+          },
+        ],
+      },
+      include: {
+        category: true,
+        variants: { where: { isAvailable: true } },
+      },
+    });
+
+    if (dbP) {
+      const mappedVariants = sortVariantsAscending<ProductVariant>(
+        dbP.variants.map((v) => ({
+          weight: v.name.trim(),
+          price: Number(v.price),
+          originalPrice: Number(v.price),
+          offer: v.offer || undefined,
+          isEggless: v.isEggless,
+        }))
+      );
+      const minPrice = mappedVariants.length > 0 ? Math.min(...mappedVariants.map((v) => v.price)) : 0;
+      const catSlug = (dbP.category.slug || "").toLowerCase();
+      let mainCategory = "cakes";
+      if (dbP.productType === "SNACK" || ["breads", "buns", "puffs", "cookies", "brownies", "cup-cakes", "doughnuts", "snacks"].includes(catSlug)) {
+        mainCategory = "snacks";
+      } else if (catSlug.includes("dry")) {
+        mainCategory = "dry-cakes";
+      } else if (catSlug.includes("bento")) {
+        mainCategory = "bento-cake";
+      }
+
+      const singleProduct: Product = {
+        id: dbP.slug,
+        name: dbP.name,
+        baseName: dbP.name,
+        category: mainCategory,
+        subCategory: dbP.category.name,
+        categoryName: dbP.category.name,
+        price: minPrice,
+        minPrice,
+        originalPrice: minPrice,
+        image: normalizeProductImage(dbP.imageName, dbP.name),
+        rating: Number(dbP.rating),
+        reviewCount: dbP.reviewCount,
+        badge: dbP.badge || undefined,
+        description: dbP.description || "",
+        variants: mappedVariants,
+        isEggless: mappedVariants.some((v) => v.isEggless),
+        egglessAvailable: Boolean(dbP.egglessAvailable),
+        productCode: dbP.productCode,
+      };
+
+      if (catalogCache.data) {
+        catalogCache.data.push(singleProduct);
+      }
+      return singleProduct;
+    }
+  } catch (err) {
+    console.warn("⚠️ [getAuthoritativeProduct] DB single lookup notice:", err);
+  }
+
+  // 3. Fallback to static PRODUCTS_DATA
+  return getProductById(clean, PRODUCTS_DATA);
 }
 
 export function getSimilarProducts(currentId: string, limit = 4, customSource?: Product[]): Product[] {
