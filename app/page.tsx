@@ -345,36 +345,49 @@ export default async function HomePage() {
 
           {/* Hero Right Interactive Graphic */}
           <div id="hero-cake-container" className="relative flex justify-center items-center py-4 lg:py-0 order-first lg:order-last">
-            <div className="relative w-80 h-80 sm:w-[420px] sm:h-[420px] md:w-[480px] md:h-[480px] lg:w-[470px] lg:h-[470px] xl:w-[510px] xl:h-[510px] 2xl:w-[550px] 2xl:h-[550px] flex items-center justify-center animate-hero-float">
+            <div className="relative w-[280px] h-[280px] xs:w-[320px] xs:h-[320px] sm:w-[400px] sm:h-[400px] md:w-[460px] md:h-[460px] lg:w-[480px] lg:h-[480px] xl:w-[520px] xl:h-[520px] 2xl:w-[550px] 2xl:h-[550px] max-w-[88vw] max-h-[88vw] aspect-square flex items-center justify-center animate-hero-float">
               {/* 3D Glowing Ambient Aura */}
               <div className="absolute inset-4 bg-gradient-to-tr from-[#962854]/25 via-[#E6C184]/35 to-pink-300/40 rounded-full blur-3xl transform scale-105 animate-pulse" />
 
               {/* 3D Base Shadow */}
               <div className="absolute -bottom-4 w-3/4 h-8 bg-[#1C0D0A]/15 rounded-full blur-xl transform scale-x-90 animate-bounce-slow" />
 
-              {/* Master Logo Graphic - Single Official Lollipop Logo */}
-              <div className="relative w-full h-full flex items-center justify-center z-20">
+              {/* Layer 1: Revolving Hot-Pink Scalloped Border Background */}
+              <div
+                className="absolute inset-0 w-full h-full flex items-center justify-center z-10 pointer-events-none animate-wave-border-revolve"
+                style={{ transformOrigin: "center center", willChange: "transform" }}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  id="hero-cake-img"
-                  src="/logo.png"
-                  alt="Lollipop Cake Shop Logo"
-                  width={550}
-                  height={550}
-                  className="w-full h-full object-contain select-none drop-shadow-2xl transition-transform duration-300 hover:scale-105"
+                  src="/images/logo_master_border_balanced.png?v=3"
+                  alt="Revolving Wavy Scalloped Border Badge"
+                  className="w-full h-full aspect-square object-contain drop-shadow-xl select-none"
                 />
               </div>
 
-              {/* Floating Quality Badge 1 */}
-              <div className="absolute -top-7 left-2 sm:top-4 sm:-left-2 lg:top-2 lg:-left-2 xl:top-3 xl:-left-2 z-30 glass-header px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full border border-[#E6C184]/60 shadow-xl flex items-center animate-bounce-slow">
-                <span className="text-[11px] sm:text-xs font-bold text-[#1C0D0A] tracking-wide">
+              {/* Layer 2: Master Inner Logo Content (Static, Centered) */}
+              <div className="absolute inset-0 w-full h-full flex items-center justify-center z-20 pointer-events-none">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  id="hero-cake-img"
+                  src="/images/logo_master_inner_balanced.png?v=3"
+                  alt="Lollipop The Cake Shop Signature Logo"
+                  className="w-full h-full aspect-square object-contain select-none cursor-pointer drop-shadow-sm transition-transform duration-300"
+                />
+              </div>
+
+              {/* Floating Quality Badge 1 (Responsive on Mobile & Desktop) */}
+              <div className="absolute -top-3 left-1 sm:top-2 sm:-left-2 lg:top-2 lg:-left-2 xl:top-3 xl:-left-2 z-30 glass-header px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full border border-[#E6C184]/60 shadow-xl flex items-center animate-bounce-slow">
+                <span className="text-[10px] xs:text-[11px] sm:text-xs font-bold text-[#1C0D0A] tracking-wide whitespace-nowrap">
                   Official Signature Badge
                 </span>
               </div>
 
-              {/* Floating Quality Badge 2 */}
-              <div className="absolute -bottom-7 right-2 sm:bottom-4 sm:-right-2 lg:bottom-2 lg:-right-2 xl:bottom-3 xl:-right-2 z-30 glass-header px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full border border-[#E6C184]/60 shadow-xl flex items-center">
-                <span className="text-[11px] sm:text-xs font-bold text-[#1C0D0A] tracking-wide">Freshly Baked Daily</span>
+              {/* Floating Quality Badge 2 (Responsive on Mobile & Desktop) */}
+              <div className="absolute -bottom-3 right-1 sm:bottom-2 sm:-right-2 lg:bottom-2 lg:-right-2 xl:bottom-3 xl:-right-2 z-30 glass-header px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full border border-[#E6C184]/60 shadow-xl flex items-center">
+                <span className="text-[10px] xs:text-[11px] sm:text-xs font-bold text-[#1C0D0A] tracking-wide whitespace-nowrap">
+                  Freshly Baked Daily
+                </span>
               </div>
             </div>
           </div>
@@ -567,23 +580,48 @@ export default async function HomePage() {
               (p) => !homeBdayIds.has(p.id)
             );
 
-            // Curate premium custom cakes strictly NOT already on the home page
-            const customPicks = [
+            // Curate premium custom cakes strictly NOT already on the home page with deduplication
+            const rawPicks = [
               otherWeddingCakes.find((p) => p.id === "wedding-grand-floating-tier-luxury") || otherWeddingCakes[0],
               otherBdayCakes.find((p) => p.id === "bday-baby-shark-underwater-floating-tier") || otherBdayCakes[0],
               otherWeddingCakes.find((p) => p.id === "wedding-crimson-romance-fondant-2tier") || otherWeddingCakes[1],
               otherBdayCakes.find((p) => p.id === "bday-jungle-safari-adventure-2tier") || otherBdayCakes[1],
-              ...otherWeddingCakes.slice(2, 6),
-              ...otherBdayCakes.slice(2, 6),
+              ...otherWeddingCakes,
+              ...otherBdayCakes,
             ].filter(Boolean) as typeof allProducts;
 
-            items = customPicks.length >= 8 ? customPicks.slice(0, 8) : customPicks;
+            const seenIds = new Set<string>();
+            const uniquePicks: typeof allProducts = [];
+            for (const p of rawPicks) {
+              if (p && !seenIds.has(p.id)) {
+                seenIds.add(p.id);
+                uniquePicks.push(p);
+              }
+            }
+
+            items = uniquePicks.slice(0, 8);
           } else {
-            items = items.slice(0, 8);
+            const seenIds = new Set<string>();
+            const uniqueItems: typeof allProducts = [];
+            for (const p of items) {
+              if (p && !seenIds.has(p.id)) {
+                seenIds.add(p.id);
+                uniqueItems.push(p);
+              }
+            }
+            items = uniqueItems.slice(0, 8);
           }
 
           if (items.length === 0) {
-            items = allProducts.slice(0, 8);
+            const seenIds = new Set<string>();
+            const uniqueItems: typeof allProducts = [];
+            for (const p of allProducts) {
+              if (p && !seenIds.has(p.id)) {
+                seenIds.add(p.id);
+                uniqueItems.push(p);
+              }
+            }
+            items = uniqueItems.slice(0, 8);
           }
 
           return (
@@ -613,7 +651,7 @@ export default async function HomePage() {
               <div className="flex sm:grid overflow-x-auto sm:overflow-visible no-scrollbar scrollbar-none scroll-touch snap-x snap-mandatory sm:snap-none -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-6 pb-3 pt-1 sm:py-0 scroll-pl-4 sm:scroll-pl-0 items-stretch overscroll-x-contain">
                 {items.map((prod, idx) => (
                   <div
-                    key={`${sec.id}-${prod.id}`}
+                    key={`${sec.id}-${prod.id}-${idx}`}
                     className={`shrink-0 sm:shrink w-[74vw] xs:w-[265px] max-w-[285px] min-w-[250px] sm:w-auto sm:max-w-none sm:min-w-0 snap-start flex flex-col h-auto ${
                       idx >= 4 ? "sm:hidden" : ""
                     }`}

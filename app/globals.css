@@ -1841,6 +1841,7 @@ header.header-scrolled {
 .animate-wave-border-revolve {
   animation: revolveWaveBorder 22s linear infinite;
   transform-origin: center center;
+  will-change: transform;
 }
 
 @keyframes heroContainerFloat {
