@@ -9,6 +9,7 @@ import type { Product } from "@/types";
 import { getCardPrice } from "@/lib/products";
 import { useCart } from "@/components/cart/CartProvider";
 import { getProductCardImage, getDummyFallbackImage } from "@/lib/dummy-images";
+import { getItemPreparationDetails } from "@/lib/preparation-time";
 
 export default function ProductCard({ product }: { product: Product }) {
   const router = useRouter();
@@ -55,6 +56,13 @@ export default function ProductCard({ product }: { product: Product }) {
     }
 
     const cardOffer = halfKgVariant?.offer || product.badge;
+    const prep = getItemPreparationDetails({
+      category: product.category,
+      eggPreference: "egg",
+      isEggless: false,
+      name: product.name,
+      productId: product.id,
+    });
 
     addItem({
       id: product.id,
@@ -66,6 +74,8 @@ export default function ProductCard({ product }: { product: Product }) {
       offer: cardOffer || undefined,
       quantity: 1,
       eggPreference: "egg",
+      category: product.category,
+      prepTime: prep.prepTime,
     });
     setAddedToast(true);
     setTimeout(() => setAddedToast(false), 1800);
@@ -86,7 +96,8 @@ export default function ProductCard({ product }: { product: Product }) {
           width={1024}
           height={1024}
           decoding="async"
-          className="w-full h-full object-cover rounded-[3px] group-hover:scale-105 transition-transform duration-500"
+          draggable={false}
+          className="w-full h-full object-cover rounded-[3px] group-hover:scale-105 transition-transform duration-500 select-none pointer-events-none"
           loading="lazy"
           onError={(e) => {
             const fallback = getDummyFallbackImage(product);

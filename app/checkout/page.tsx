@@ -6,65 +6,17 @@ import Script from "next/script";
 import Link from "next/link";
 import { useCart } from "@/components/cart/CartProvider";
 import { useToast } from "@/components/common/ToastProvider";
-
-const WITH_EGG_DELIVERY_TIMES = [
-  "12:00 PM",
-  "12:30 PM",
-  "01:00 PM",
-  "01:30 PM",
-  "02:00 PM",
-  "02:30 PM",
-  "03:00 PM",
-  "03:30 PM",
-  "04:00 PM",
-  "04:30 PM",
-  "05:00 PM",
-  "05:30 PM",
-  "06:00 PM",
-  "06:30 PM",
-  "07:00 PM",
-  "07:30 PM",
-  "08:00 PM",
-  "08:30 PM",
-  "09:00 PM",
-];
-
-const EGGLESS_DELIVERY_TIMES = [
-  "01:00 PM",
-  "01:30 PM",
-  "02:00 PM",
-  "02:30 PM",
-  "03:00 PM",
-  "03:30 PM",
-  "04:00 PM",
-  "04:30 PM",
-  "05:00 PM",
-  "05:30 PM",
-  "06:00 PM",
-  "06:30 PM",
-  "07:00 PM",
-  "07:30 PM",
-  "08:00 PM",
-  "08:30 PM",
-  "09:00 PM",
-];
-
-function getDayString(daysOffset: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + daysOffset);
-  return d.toISOString().split("T")[0];
-}
-
-function formatDisplayDate(dateStr: string): string {
-  if (!dateStr) return "";
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const dateObj = new Date(y, m - 1, d);
-  return dateObj.toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-}
+import {
+  isCartRequiring24HourPrep,
+  get24HourPrepItems,
+  getAvailableDeliveryTimesForDate,
+  getValidDateOptions,
+  getMinAllowedDeliveryDate,
+  formatDisplayDate,
+  validateDeliverySchedule,
+  WITH_EGG_DELIVERY_TIMES,
+  EGGLESS_DELIVERY_TIMES,
+} from "@/lib/preparation-time";
 
 export default function CheckoutPage() {
   const { items, summary, clearCart } = useCart();
@@ -81,33 +33,59 @@ export default function CheckoutPage() {
   const [city] = useState("Tiruchirappalli");
   const [pincode, setPincode] = useState("");
 
-  // Eggless check & Minimum delivery date logic
-  const egglessItems = useMemo(
-    () => items.filter((i) => i.eggPreference === "eggless"),
+  // Preparation & Lead-Time Rules
+  const hasEggless = useMemo(
+    () => items.some((i) => i.eggPreference === "eggless" || Boolean(i.isEggless)),
     [items]
   );
-  const hasEggless = egglessItems.length > 0;
-  const todayStr = useMemo(() => getDayString(0), []);
-  const tomorrowStr = useMemo(() => getDayString(1), []);
-  const dayAfterStr = useMemo(() => getDayString(2), []);
-  const minDate = useMemo(() => (hasEggless ? tomorrowStr : todayStr), [hasEggless, tomorrowStr, todayStr]);
+  const has24HourPrep = useMemo(
+    () => isCartRequiring24HourPrep(items),
+    [items]
+  );
+  const items24h = useMemo(
+    () => get24HourPrepItems(items),
+    [items]
+  );
 
-  // Available Delivery Time Slots based on Egg / Eggless constraints
-  // Eggless: 01:00 PM to 09:00 PM; With Egg: 12:00 PM to 09:00 PM
+  // Absolute earliest delivery date allowed based on 24h/1h constraints and daily shop cutoff
+  const minDate = useMemo(
+    () => getMinAllowedDeliveryDate(hasEggless, has24HourPrep),
+    [hasEggless, has24HourPrep]
+  );
+
+  // Quick Date Chips: Filters out dates with 0 available slots
+  const dateOptions = useMemo(
+    () => getValidDateOptions(hasEggless, has24HourPrep),
+    [hasEggless, has24HourPrep]
+  );
+
+  // Schedule State: Specific Delivery Time
+  const [date, setDate] = useState(minDate);
+
+  // Keep date synced if items change or minDate shifts forward
+  useEffect(() => {
+    if (date < minDate) {
+      setDate(minDate);
+    }
+  }, [minDate, date]);
+
+  // Standard Delivery Time Slots based on egg preference
   const availableDeliveryTimes = useMemo(
     () => (hasEggless ? EGGLESS_DELIVERY_TIMES : WITH_EGG_DELIVERY_TIMES),
     [hasEggless]
   );
 
-  // Schedule State: Specific Delivery Time
-  const [date, setDate] = useState(tomorrowStr);
-  const [timeSlot, setTimeSlot] = useState(hasEggless ? "01:00 PM" : "12:00 PM");
+  const [timeSlot, setTimeSlot] = useState(() => {
+    return hasEggless ? "01:00 PM" : "12:00 PM";
+  });
   const [customTime, setCustomTime] = useState("");
 
-  // Auto-switch timeSlot if current slot is outside the valid constraint (e.g. 12:00 PM for eggless)
+  // Auto-switch timeSlot if current slot is outside the available list
   useEffect(() => {
-    if (timeSlot !== "CUSTOM" && !availableDeliveryTimes.includes(timeSlot)) {
-      setTimeSlot(availableDeliveryTimes[0]);
+    if (timeSlot !== "CUSTOM") {
+      if (availableDeliveryTimes.length > 0 && !availableDeliveryTimes.includes(timeSlot)) {
+        setTimeSlot(availableDeliveryTimes[0]);
+      }
     }
   }, [availableDeliveryTimes, timeSlot]);
 
@@ -123,12 +101,12 @@ export default function CheckoutPage() {
     }
   }, [items, cakeMessage]);
 
-  // If eggless items are present and date was somehow set to today, update to tomorrow
+  // If items require 24 hours and date was somehow set earlier than minDate, update
   useEffect(() => {
-    if (hasEggless && date === todayStr) {
-      setDate(tomorrowStr);
+    if (has24HourPrep && date < minDate) {
+      setDate(minDate);
     }
-  }, [hasEggless, date, todayStr, tomorrowStr]);
+  }, [has24HourPrep, date, minDate]);
 
   // Payment Option & Order Threshold Rules
   const isMinOrderMet = summary.subtotal >= 300;
@@ -179,17 +157,23 @@ export default function CheckoutPage() {
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) next.email = "Enter a valid email address.";
     if (street.trim().length < 5) next.street = "Enter your full street address & door number.";
     if (!/^\d{6}$/.test(pincode.trim())) next.pincode = "Enter a valid 6-digit postal pincode.";
-    if (hasEggless && date === todayStr) {
-      next.date = "Eggless cakes require 24 hours prior baking notice. Please choose tomorrow or later.";
+    if (date < minDate) {
+      next.date = has24HourPrep
+        ? `Specialty items in your cart require 24 hours advance notice. Earliest delivery date is ${formatDisplayDate(minDate)}.`
+        : `Earliest delivery date is ${formatDisplayDate(minDate)}.`;
     }
-    if (timeSlot === "CUSTOM") {
-      if (!customTime.trim()) {
-        next.deliveryTimeSlot = "Please enter your preferred delivery time (e.g. 05:30 PM).";
+
+    const finalSlot = timeSlot === "CUSTOM" && customTime.trim() ? customTime.trim() : timeSlot;
+    if (timeSlot === "CUSTOM" && !customTime.trim()) {
+      next.deliveryTimeSlot = "Please enter your preferred delivery time (e.g. 05:30 PM).";
+    } else {
+      const scheduleValidation = validateDeliverySchedule(
+        { date, timeSlot: finalSlot },
+        items
+      );
+      if (!scheduleValidation.isValid) {
+        next.deliveryTimeSlot = scheduleValidation.error || "Please select a valid delivery slot.";
       }
-    } else if (hasEggless && !EGGLESS_DELIVERY_TIMES.includes(timeSlot)) {
-      next.deliveryTimeSlot = "For eggless cakes, earliest delivery begins from 01:00 PM.";
-    } else if (!hasEggless && !WITH_EGG_DELIVERY_TIMES.includes(timeSlot)) {
-      next.deliveryTimeSlot = "Delivery hours are between 12:00 PM and 09:00 PM.";
     }
 
     setErrors(next);
@@ -367,17 +351,6 @@ export default function CheckoutPage() {
     }
   }
 
-  // Quick Date Pill Options
-  const dateOptions = useMemo(() => {
-    const list = [];
-    if (!hasEggless) {
-      list.push({ dateStr: todayStr, label: "Today", sub: formatDisplayDate(todayStr) });
-    }
-    list.push({ dateStr: tomorrowStr, label: "Tomorrow", sub: formatDisplayDate(tomorrowStr) });
-    list.push({ dateStr: dayAfterStr, label: "Day After", sub: formatDisplayDate(dayAfterStr) });
-    return list;
-  }, [hasEggless, todayStr, tomorrowStr, dayAfterStr]);
-
   if (items.length === 0) {
     return (
       <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-24 text-center">
@@ -428,11 +401,6 @@ export default function CheckoutPage() {
                 <p className="text-xs text-[#5C524E] mt-1">
                   Quick 60-second checkout — no account creation required.
                 </p>
-              </div>
-
-              <div className="hidden sm:flex items-center gap-2 bg-white border border-[#E6C184]/40 px-3.5 py-1.5 rounded-full text-xs text-[#5C524E] shadow-xs">
-                <span className="material-symbols-outlined text-base text-emerald-600">verified_user</span>
-                <span>Direct Bakery Doorstep Delivery</span>
               </div>
             </div>
           </div>
@@ -631,15 +599,51 @@ export default function CheckoutPage() {
                 </div>
 
                 <div className="space-y-6">
+                  {/* 24-Hour Notice Banner if 1st Birthday, Wedding, or Eggless cakes are in the order */}
+                  {has24HourPrep && (
+                    <div className="p-4 bg-gradient-to-r from-[#FAF3EC] via-[#FFF9F5] to-[#FAF5EE] border-2 border-[#E6C184]/70 rounded-2xl flex items-start gap-3.5 shadow-2xs">
+                      <span className="w-8 h-8 rounded-full bg-[#962854]/10 text-[#962854] flex items-center justify-center shrink-0 mt-0.5">
+                        <span className="material-symbols-outlined text-lg">schedule</span>
+                      </span>
+                      <div className="text-xs text-[#2A082C] space-y-1 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-bold text-sm text-[#962854]">
+                            24-Hour Advance Lead Time Applied
+                          </p>
+                          <span className="bg-[#962854] text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            1 Day Notice
+                          </span>
+                        </div>
+                        <p className="leading-relaxed">
+                          Your order includes specialty items (
+                          <span className="font-bold text-[#1C0D0A]">
+                            {items24h.map((i) => i.name).join(", ")}
+                          </span>
+                          ) requiring 24 hours advance preparation. Earliest available delivery is{" "}
+                          <strong className="text-[#962854] underline">{formatDisplayDate(minDate)}</strong>.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Date Selection */}
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <label className="text-xs font-bold uppercase tracking-wider text-[#5C524E]">
                         Select Delivery Date *
                       </label>
-                      {hasEggless && (
+                      {has24HourPrep ? (
+                        <span className="text-[11px] font-bold text-[#802B52] bg-[#FAF5EE] border border-[#E6C184]/50 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+                          <span className="material-symbols-outlined text-[13px]">schedule</span>
+                          From {formatDisplayDate(minDate)}
+                        </span>
+                      ) : hasEggless ? (
                         <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
                           Eggless: Next-Day From 01:00 PM
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-bold text-[#802B52] bg-[#FAF5EE] border border-[#E6C184]/40 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+                          Fresh Express
                         </span>
                       )}
                     </div>
@@ -710,7 +714,7 @@ export default function CheckoutPage() {
                       )}
                     </div>
 
-                    {/* Single Full Dropdown tailored to Egg vs Eggless constraints */}
+                    {/* Single Full Dropdown */}
                     <div className="flex flex-col sm:flex-row gap-3 items-center">
                       <div className="w-full sm:w-auto flex-1">
                         <select
@@ -766,7 +770,7 @@ export default function CheckoutPage() {
 
                     <p className="text-[11px] text-[#7A6B72] mt-2">
                       {hasEggless
-                        ? "• Eggless cakes require specialized batter formulation & chilling. Next-day delivery begins from 01:00 PM (up to 09:00 PM)."
+                        ? "• Eggless cakes require specialized batter formulation & chilling. Deliveries begin from 01:00 PM (up to 09:00 PM)."
                         : "• Freshly baked to order. Available delivery slots: 12:00 PM to 09:00 PM."}
                     </p>
                   </div>
@@ -1073,22 +1077,6 @@ export default function CheckoutPage() {
                   <p>&bull; <strong>Minimum Order:</strong> ₹300 across all orders (COD & GPay).</p>
                   <p>&bull; <strong>Cash on Delivery:</strong> Applicable for orders above ₹1,000.</p>
                   <p>&bull; <strong>GST:</strong> 2.5% CGST + 2.5% SGST applied to all types of payments.</p>
-                </div>
-
-                {/* Trust Signals */}
-                <div className="space-y-2 pt-2 border-t border-[#E6C184]/20 text-[11px] text-[#7A6B72]">
-                  <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-base text-emerald-600">verified</span>
-                    <span>Instant PDF Invoice & Handoff OTP via Email</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-base text-[#802B52]">lock</span>
-                    <span>100% Secure Checkout & Data Privacy</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-base text-amber-600">cookie</span>
-                    <span>Fresh Cake Baked for Your Time Slot</span>
-                  </div>
                 </div>
 
               </div>

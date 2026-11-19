@@ -8,6 +8,7 @@ import { useCart } from "@/components/cart/CartProvider";
 
 import { is1kgFreeOfferVariant, sortVariantsAscending } from "@/lib/products";
 import { getProductCardImage, getDummyFallbackImage } from "@/lib/dummy-images";
+import { getItemPreparationDetails } from "@/lib/preparation-time";
 
 function getVariantIndexForOffer(variants: ProductVariant[], offerFilter?: string): number {
   if (!variants || variants.length === 0) return 0;
@@ -163,6 +164,13 @@ export default function CakeCardInteractive({
     }
 
     const actualEggPref = showEggPreference ? eggPreference : "egg";
+    const prep = getItemPreparationDetails({
+      category: product.category,
+      eggPreference: actualEggPref,
+      isEggless: actualEggPref === "eggless",
+      name: product.name,
+      productId: product.id,
+    });
 
     addItem({
       id: `${product.id}${actualEggPref === "eggless" ? "-eggless" : ""}`,
@@ -180,6 +188,8 @@ export default function CakeCardInteractive({
         : undefined,
       quantity: 1,
       eggPreference: actualEggPref,
+      category: product.category,
+      prepTime: prep.prepTime,
     });
 
     setIsAdded(true);

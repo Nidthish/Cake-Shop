@@ -18,6 +18,16 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: "/images/logo_master_border_balanced.png",
+        destination: "/logo.png",
+        permanent: true,
+      },
+      {
+        source: "/images/logo_master_inner_balanced.png",
+        destination: "/logo.png",
+        permanent: true,
+      },
+      {
         source: "/wedding",
         destination: "/wedding-cakes",
         permanent: true,

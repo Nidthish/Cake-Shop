@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCart } from "@/components/cart/CartProvider";
+import { getCartItemPrepDetails, isCartRequiring24HourPrep } from "@/lib/preparation-time";
 
 const CONTACTS = [
   { name: "Lollipop Support 1", phone: "918489324697", display: "+91 84893 24697" },
@@ -424,7 +425,7 @@ export default function FloatingActions() {
               {/* Details */}
               <div className="flex-grow min-w-0">
                 <h4 className="text-xs font-bold text-[#1C0D0A] truncate">{item.name}</h4>
-                <div className="flex items-center gap-1.5 text-[10px] text-[#7A6B72]">
+                <div className="flex items-center gap-1.5 text-[10px] text-[#7A6B72] flex-wrap">
                   <span>{item.weight}</span>
                   {item.eggPreference && (
                     <span
@@ -435,6 +436,18 @@ export default function FloatingActions() {
                       • {item.eggPreference === "eggless" ? "Eggless" : "With Egg"}
                     </span>
                   )}
+                  {(() => {
+                    const prep = getCartItemPrepDetails(item);
+                    return (
+                      <span
+                        className={`font-semibold ${
+                          prep.is24Hour ? "text-[#962854]" : "text-emerald-700"
+                        }`}
+                      >
+                        • {prep.shortNotice}
+                      </span>
+                    );
+                  })()}
                   {item.offer && (
                     <span className="text-[#962854] font-bold truncate">
                       • {item.offer}
@@ -488,6 +501,12 @@ export default function FloatingActions() {
       {/* Footer Summary & Checkout Button */}
       {items.length > 0 && (
         <div className="pt-3 mt-3 border-t border-[#F1E6DF]">
+          {isCartRequiring24HourPrep(items) && (
+            <div className="mb-2.5 p-2 rounded-lg bg-[#FAF0F2] border border-[#962854]/20 flex items-center gap-1.5 text-[10.5px] text-[#962854] font-semibold">
+              <span className="material-symbols-outlined text-sm shrink-0">schedule</span>
+              <span>Order contains 1-day prep items (24h lead time).</span>
+            </div>
+          )}
           <div className="flex items-center justify-between mb-3 text-xs">
             <span className="font-semibold text-[#5C524E]">Subtotal:</span>
             <span className="font-bold text-sm text-[#1C0D0A]">

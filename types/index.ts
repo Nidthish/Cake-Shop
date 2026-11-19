@@ -30,6 +30,7 @@ export interface Product {
   egglessAvailable?: boolean;
   isEggless?: boolean;
   productCode?: string;
+  prepTime?: string;
 }
 
 export interface CartItem {
@@ -42,7 +43,10 @@ export interface CartItem {
   offer?: string;
   quantity: number;
   eggPreference?: "eggless" | "egg";
+  isEggless?: boolean;
   cakeMessage?: string;
+  category?: string;
+  prepTime?: string;
 }
 
 export interface CartSummary {

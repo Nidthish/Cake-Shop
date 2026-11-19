@@ -68,16 +68,10 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/logo.png",
+        url: `${SITE_URL}/logo.png`,
         width: 1254,
         height: 1254,
         alt: "LollipopCakeShop Logo",
-      },
-      {
-        url: "/PRODUCT_IMAGES/cakes/NORMAL%20CAKES/black_forest.webp",
-        width: 1200,
-        height: 630,
-        alt: "LollipopCakeShop Trichy",
       },
     ],
   },
@@ -87,8 +81,7 @@ export const metadata: Metadata = {
     description:
       "Order delicious cakes online from LollipopCakeShop in Tiruchirappalli. Fresh cakes for birthdays, weddings, celebrations and every special occasion.",
     images: [
-      "/logo.png",
-      "/PRODUCT_IMAGES/cakes/NORMAL%20CAKES/black_forest.webp",
+      `${SITE_URL}/logo.png`,
     ],
   },
   icons: {
@@ -131,6 +124,7 @@ const websiteSchema = {
     "Lollipop",
   ],
   url: SITE_URL,
+  image: `${SITE_URL}/logo.png`,
   potentialAction: {
     "@type": "SearchAction",
     target: {
@@ -208,10 +202,7 @@ const bakerySchema = {
   ],
   url: SITE_URL,
   logo: `${SITE_URL}/logo.png`,
-  image: [
-    `${SITE_URL}/logo.png`,
-    `${SITE_URL}/PRODUCT_IMAGES/cakes/NORMAL%20CAKES/black_forest.webp`,
-  ],
+  image: `${SITE_URL}/logo.png`,
   description:
     "Handcrafted fresh cakes, birthday cakes, customized cakes, bento cakes, dry cakes and snacks online from LollipopCakeShop in Trichy.",
   telephone: "+91 84893 24697",

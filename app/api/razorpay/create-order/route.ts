@@ -3,6 +3,7 @@ import { z } from "zod";
 import { priceOrder, PricingError } from "@/lib/pricing";
 import { getRazorpayClient, getRazorpayPublicKeyId, isRazorpayConfigured } from "@/lib/razorpay";
 import { orderStore, generateOrderId, generateDeliveryOtp } from "@/lib/orders";
+import { validateDeliverySchedule } from "@/lib/preparation-time";
 import type { CreateOrderResponse, ApiError, Order } from "@/types";
 
 export const runtime = "nodejs";
@@ -69,6 +70,22 @@ export async function POST(req: NextRequest) {
     }
 
     const { items, customer, address, schedule, idempotencyKey } = parsed.data;
+
+    // Enforce 24-hour lead time for 1st Birthday, Wedding, and Eggless cakes (or 1h for normal fresh bakes)
+    const scheduleCheck = validateDeliverySchedule(
+      { date: schedule.date, timeSlot: schedule.timeSlot },
+      items
+    );
+    if (!scheduleCheck.isValid) {
+      return NextResponse.json<ApiError>(
+        {
+          success: false,
+          error: scheduleCheck.error || "Selected delivery schedule is invalid.",
+          code: "INVALID_SCHEDULE",
+        },
+        { status: 400 }
+      );
+    }
 
     // Idempotency: if this exact checkout attempt already created an order,
     // return the existing order instead of creating a duplicate.

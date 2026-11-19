@@ -9,6 +9,7 @@ import ProductCard from "@/components/products/ProductCard";
 
 import { is1kgFreeOfferVariant, sortVariantsAscending } from "@/lib/products";
 import { getDummyFallbackImage, getProductCardImage } from "@/lib/dummy-images";
+import { getItemPreparationDetails } from "@/lib/preparation-time";
 
 export default function ProductDetailClient({
   product,
@@ -67,6 +68,18 @@ export default function ProductDetailClient({
     ? (displayOffer || product.badge || undefined)
     : undefined;
 
+  const currentEggPref = showEggPreference ? (eggless ? "eggless" : "egg") : "egg";
+
+  const prepDetails = useMemo(() => {
+    return getItemPreparationDetails({
+      category: product.category,
+      eggPreference: currentEggPref,
+      isEggless: eggless,
+      name: product.name,
+      productId: product.id,
+    });
+  }, [product.category, currentEggPref, eggless, product.name, product.id]);
+
   const rating = useMemo(() => Math.round(product.rating * 10) / 10, [product.rating]);
 
   function handleAddToCart(e?: React.MouseEvent) {
@@ -99,7 +112,9 @@ export default function ProductDetailClient({
       offer: itemOffer,
       cakeMessage: isCakeCategory ? (cakeMessage.trim() || undefined) : undefined,
       quantity,
-      eggPreference: showEggPreference ? (eggless ? "eggless" : "egg") : "egg",
+      eggPreference: currentEggPref,
+      category: product.category,
+      prepTime: prepDetails.prepTime,
     });
     showToast(`${product.name} added to cart`, "success");
   }
@@ -116,7 +131,9 @@ export default function ProductDetailClient({
       offer: itemOffer,
       cakeMessage: isCakeCategory ? (cakeMessage.trim() || undefined) : undefined,
       quantity,
-      eggPreference: showEggPreference ? (eggless ? "eggless" : "egg") : "egg",
+      eggPreference: currentEggPref,
+      category: product.category,
+      prepTime: prepDetails.prepTime,
     });
     router.push("/cart");
   }
@@ -225,7 +242,7 @@ export default function ProductDetailClient({
 
           {/* Egg Preference Dropdown (Available only for genuine celebration cakes) */}
           {showEggPreference && (
-            <div className="mb-6 max-w-xs">
+            <div className="mb-5 max-w-xs">
               <label htmlFor="egg-preference-select" className="block text-xs font-bold uppercase tracking-wider text-[#5C524E] mb-2">
                 Cake Preference
               </label>
@@ -243,18 +260,55 @@ export default function ProductDetailClient({
                   <span className="material-symbols-outlined text-xl">expand_more</span>
                 </div>
               </div>
-
-              {eggless && (
-                <div className="mt-3 p-3.5 rounded-2xl bg-[#FAF3EC] border border-[#D8C3B3] space-y-1.5 text-xs text-[#2A082C] font-semibold animate-fadeIn shadow-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-base text-[#962854] shrink-0">info</span>
-                    <span>For eggless cakes, you need to order one day prior.</span>
-                  </div>
-                  
-                </div>
-              )}
             </div>
           )}
+
+          {/* Preparation Time Lead Time Section (Dynamic based on product category & egg preference) */}
+          <div className="mb-6 p-4 rounded-2xl border transition-all duration-300 bg-gradient-to-br from-[#FFFDF9] via-[#FAF5EE] to-[#FFF9F5] border-[#E6C184]/50 shadow-xs">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`w-7 h-7 rounded-full flex items-center justify-center text-sm ${
+                    prepDetails.is24Hour
+                      ? "bg-[#962854]/10 text-[#962854]"
+                      : "bg-emerald-100 text-emerald-800"
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-base">
+                    {prepDetails.is24Hour ? "schedule" : "timer"}
+                  </span>
+                </span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C524E]">
+                  Preparation Time
+                </span>
+              </div>
+              <span
+                className={`px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs ${
+                  prepDetails.is24Hour
+                    ? "bg-[#962854] text-white"
+                    : "bg-emerald-700 text-white"
+                }`}
+              >
+                <span>{prepDetails.prepTime}</span>
+                {prepDetails.is24Hour && (
+                  <span className="text-[10px] font-normal opacity-90">• 24 Hours Lead</span>
+                )}
+              </span>
+            </div>
+
+            <p className="text-xs text-[#2A082C] font-medium leading-relaxed">
+              {prepDetails.description}
+            </p>
+
+            {prepDetails.is24Hour && (
+              <div className="mt-2.5 pt-2.5 border-t border-[#E6C184]/30 flex items-start gap-1.5 text-[11px] text-[#802B52]">
+                <span className="material-symbols-outlined text-sm shrink-0 mt-0.5">info</span>
+                <span>
+                  Delivery slots for this item become available strictly after 24 hours from your order time.
+                </span>
+              </div>
+            )}
+          </div>
 
           {/* Quantity */}
           <div className="mb-6">
@@ -311,7 +365,20 @@ export default function ProductDetailClient({
             </div>
             <div className="detail-tab-content text-sm text-[#5C524E] leading-relaxed">
               {tab === "description" ? (
-                <p>{product.description}</p>
+                <div className="space-y-3">
+                  <p>{product.description}</p>
+                  <div className="mt-3 pt-3 border-t border-[#E6C184]/30 flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-bold text-[#1C0D0A]">Preparation Time:</span>
+                    <span className={`inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-md ${
+                      prepDetails.is24Hour
+                        ? "bg-[#962854]/10 text-[#962854]"
+                        : "bg-emerald-50 text-emerald-800"
+                    }`}>
+                      <span className="material-symbols-outlined text-sm">schedule</span>
+                      {prepDetails.prepTime} ({prepDetails.badgeLabel})
+                    </span>
+                  </div>
+                </div>
               ) : (
                 <ul className="list-disc pl-5 space-y-1">
                   {product.ingredients?.map((ing) => (

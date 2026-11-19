@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { priceOrder, PricingError, COD_MIN_SUBTOTAL } from "@/lib/pricing";
 import { orderStore, generateOrderId, generateDeliveryOtp } from "@/lib/orders";
 import { sendOrderConfirmationEmail } from "@/lib/email";
+import { validateDeliverySchedule } from "@/lib/preparation-time";
 import type { Order, ApiError } from "@/types";
 
 import { rateLimit, sanitizeString } from "@/lib/rate-limit";
@@ -40,6 +41,22 @@ export async function POST(req: NextRequest) {
     if (!schedule?.date || !schedule?.timeSlot) {
       return NextResponse.json<ApiError>(
         { success: false, error: "Delivery date and time slot selection are required." },
+        { status: 400 }
+      );
+    }
+
+    // Enforce 24-hour lead time for 1st Birthday, Wedding, and Eggless cakes (or 1h for normal fresh bakes)
+    const scheduleCheck = validateDeliverySchedule(
+      { date: schedule.date, timeSlot: schedule.timeSlot },
+      items
+    );
+    if (!scheduleCheck.isValid) {
+      return NextResponse.json<ApiError>(
+        {
+          success: false,
+          error: scheduleCheck.error || "Selected delivery schedule is invalid.",
+          code: "INVALID_SCHEDULE",
+        },
         { status: 400 }
       );
     }

@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 async function generateAllIcons() {
-  const masterSource = path.join(__dirname, '../public/images/logo_master_inner_balanced.png');
+  const masterSource = path.join(__dirname, '../public/logo.png');
   console.log('Loading master image:', masterSource);
 
   // 1. Trim outer transparent margins so logo cleanly fills the frame

@@ -1915,3 +1915,9 @@ header.header-scrolled {
   scrollbar-width: none !important;
 }
 
+/* Touch momentum scroll */
+.scroll-touch {
+  -webkit-overflow-scrolling: touch;
+}
+
+

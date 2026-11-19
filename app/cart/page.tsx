@@ -2,55 +2,74 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/cart/CartProvider";
 import { useToast } from "@/components/common/ToastProvider";
+import {
+  getCartItemPrepDetails,
+  isCartRequiring24HourPrep,
+  get24HourPrepItems,
+  getMinAllowedDeliveryDate,
+  formatDisplayDate,
+} from "@/lib/preparation-time";
 
 export default function CartPage() {
   const { items, summary, updateQuantity, removeItem, isHydrated } = useCart();
   const { showToast } = useToast();
   const router = useRouter();
 
-  // Helper date calculations
-  const todayStr = useMemo(() => {
-    const d = new Date();
-    return d.toISOString().split("T")[0];
-  }, []);
-
-  const tomorrowStr = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().split("T")[0];
-  }, []);
-
-  const egglessItems = useMemo(
-    () => items.filter((i) => i.eggPreference === "eggless"),
+  const hasEggless = useMemo(
+    () => items.some((i) => i.eggPreference === "eggless" || Boolean(i.isEggless)),
     [items]
   );
-  const hasEggless = egglessItems.length > 0;
 
-  // Selected date defaults to tomorrow if eggless cakes present
-  const [selectedDate, setSelectedDate] = useState<string>(
-    hasEggless ? tomorrowStr : todayStr
+  const has24HourPrep = useMemo(
+    () => isCartRequiring24HourPrep(items),
+    [items]
   );
-  const [showTodayError, setShowTodayError] = useState<boolean>(false);
 
-  const minAllowedDate = hasEggless ? tomorrowStr : todayStr;
+  const items24h = useMemo(
+    () => get24HourPrepItems(items),
+    [items]
+  );
+
+  const minAllowedDate = useMemo(
+    () => getMinAllowedDeliveryDate(hasEggless, has24HourPrep),
+    [hasEggless, has24HourPrep]
+  );
+
+  const [selectedDate, setSelectedDate] = useState<string>(minAllowedDate);
+  const [showDateError, setShowDateError] = useState<boolean>(false);
+
+  // Sync selectedDate when minAllowedDate updates
+  useEffect(() => {
+    if (selectedDate < minAllowedDate) {
+      setSelectedDate(minAllowedDate);
+    }
+  }, [minAllowedDate, selectedDate]);
+
   const isMinOrderMet = summary.subtotal >= 300;
   const minOrderDiff = Math.max(0, 300 - summary.subtotal);
 
   function handleDateChange(newDate: string) {
-    if (hasEggless && newDate === todayStr) {
-      setShowTodayError(true);
-      setSelectedDate(tomorrowStr);
-      showToast(
-        `Eggless cake delivery is not available today. Please select tomorrow or a later date.`,
-        "error"
-      );
+    if (newDate < minAllowedDate) {
+      setShowDateError(true);
+      setSelectedDate(minAllowedDate);
+      if (has24HourPrep) {
+        showToast(
+          `Items in your cart require 24 hours advance preparation. Earliest delivery date is ${formatDisplayDate(minAllowedDate)}.`,
+          "error"
+        );
+      } else {
+        showToast(
+          `Earliest delivery date is ${formatDisplayDate(minAllowedDate)}.`,
+          "error"
+        );
+      }
     } else {
-      setShowTodayError(false);
+      setShowDateError(false);
       setSelectedDate(newDate);
     }
   }
@@ -63,10 +82,12 @@ export default function CartPage() {
       );
       return;
     }
-    if (hasEggless && selectedDate === todayStr) {
-      setShowTodayError(true);
+    if (selectedDate < minAllowedDate) {
+      setShowDateError(true);
       showToast(
-        `For eggless cakes, you need to select a delivery date at least one day after today.`,
+        has24HourPrep
+          ? `Items in your cart require 24 hours advance preparation. Please select ${formatDisplayDate(minAllowedDate)} or later.`
+          : `Please select a valid delivery date (${formatDisplayDate(minAllowedDate)} or later).`,
         "error"
       );
       return;
@@ -125,103 +146,128 @@ export default function CartPage() {
 
       <div id="cart-content-layout" className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         <div className="lg:col-span-2 space-y-4">
-          {/* Eggless Warning Banner if eggless cakes present */}
-          {hasEggless && (
-            <div className="bg-[#FAF3EC] border border-[#D8C3B3] p-4 rounded-2xl flex items-start gap-3 shadow-xs">
-              <span className="material-symbols-outlined text-[#962854] text-xl shrink-0 mt-0.5">
-                schedule
+          {/* 24-Hour Lead Time Banner for 1st Birthday, Wedding, or Eggless cakes */}
+          {has24HourPrep && (
+            <div className="bg-gradient-to-r from-[#FAF3EC] via-[#FFF9F5] to-[#FAF5EE] border-2 border-[#E6C184]/70 p-4 sm:p-5 rounded-2xl flex items-start gap-3.5 shadow-sm">
+              <span className="w-9 h-9 rounded-full bg-[#962854]/10 text-[#962854] flex items-center justify-center shrink-0 mt-0.5">
+                <span className="material-symbols-outlined text-xl">schedule</span>
               </span>
-              <div className="text-xs text-[#2A082C] space-y-1">
-                <p className="font-bold text-sm text-[#962854]">
-                  Order 1 Day Prior Required for Eggless Cakes
-                </p>
-                <p>
-                  You have selected eggless cake(s):{" "}
-                  <span className="font-bold underline text-[#1C0D0A]">
-                    {egglessItems.map((i) => i.name).join(", ")}
+              <div className="text-xs text-[#2A082C] space-y-1.5 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-bold text-sm text-[#962854]">
+                    24-Hour Advance Preparation Notice
+                  </p>
+                  <span className="bg-[#962854] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                    1 Day Lead Time
                   </span>
-                  . For eggless cakes, you need to select a delivery date at least one day after today. Delivery for today is not possible.
+                </div>
+                <p className="leading-relaxed">
+                  Your cart contains specialty handcrafted items requiring 24 hours advance notice:{" "}
+                  <span className="font-bold text-[#1C0D0A]">
+                    {items24h.map((i) => i.name).join(", ")}
+                  </span>
+                  . Earliest delivery date is{" "}
+                  <strong className="text-[#962854] underline">
+                    {formatDisplayDate(minAllowedDate)}
+                  </strong>
+                  . Delivery before 24 hours is not available to guarantee pristine decoration and baking.
                 </p>
               </div>
             </div>
           )}
 
           <div id="cart-items-container" className="space-y-4">
-            {items.map((item) => (
-              <div
-                key={`${item.id}__${item.weight}`}
-                className="bg-white p-4 sm:p-6 rounded-2xl border border-[#F1E6DF] shadow-sm flex flex-col sm:flex-row items-center gap-4 sm:gap-6"
-              >
-                <img
-                  src={item.image}
-                  alt={item.name}
-                  className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-xl border border-[#FAF3EC]"
-                />
-                <div className="flex-grow text-center sm:text-left space-y-1">
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                    <h3 className="font-display font-semibold text-lg text-[#1C0D0A] leading-snug">
-                      {item.name}
-                    </h3>
-                    <span className="bg-[#FAF0F2] text-[#962854] text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                      Fresh Daily
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs text-[#5C524E]">
-                    <span>Portion: <strong className="text-[#1C0D0A]">{item.weight}</strong></span>
-                    {item.eggPreference && (
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${item.eggPreference === "eggless"
-                        ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                        : "bg-[#FAF3EC] text-[#1C0D0A] border border-[#D8C3B3]"
-                        }`}>
-                        {item.eggPreference === "eggless" ? "Eggless" : "With Egg"}
+            {items.map((item) => {
+              const prep = getCartItemPrepDetails(item);
+              return (
+                <div
+                  key={`${item.id}__${item.weight}`}
+                  className="bg-white p-4 sm:p-6 rounded-2xl border border-[#F1E6DF] shadow-sm flex flex-col sm:flex-row items-center gap-4 sm:gap-6"
+                >
+                  <img
+                    src={item.image}
+                    alt={item.name}
+                    className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-xl border border-[#FAF3EC]"
+                  />
+                  <div className="flex-grow text-center sm:text-left space-y-1">
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                      <h3 className="font-display font-semibold text-lg text-[#1C0D0A] leading-snug">
+                        {item.name}
+                      </h3>
+                      <span className="bg-[#FAF0F2] text-[#962854] text-[10px] font-semibold px-2 py-0.5 rounded-full">
+                        Fresh Daily
                       </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs text-[#5C524E]">
+                      <span>Portion: <strong className="text-[#1C0D0A]">{item.weight}</strong></span>
+                      {item.eggPreference && (
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${item.eggPreference === "eggless"
+                          ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                          : "bg-[#FAF3EC] text-[#1C0D0A] border border-[#D8C3B3]"
+                          }`}>
+                          {item.eggPreference === "eggless" ? "Eggless" : "With Egg"}
+                        </span>
+                      )}
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${
+                          prep.is24Hour
+                            ? "bg-[#962854]/10 text-[#962854] border border-[#962854]/30"
+                            : "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                        }`}
+                        title={prep.leadTimeNote}
+                      >
+                        <span className="material-symbols-outlined text-[12px]">
+                          {prep.is24Hour ? "schedule" : "timer"}
+                        </span>
+                        <span>{prep.shortNotice}</span>
+                      </span>
+                    </div>
+                    {item.cakeMessage && (
+                      <p className="text-xs text-[#802B52] italic">
+                        Message: &quot;{item.cakeMessage}&quot;
+                      </p>
                     )}
+                    <div className="flex items-baseline gap-2">
+                      <p className="font-sans font-semibold text-lg text-[#962854]">
+                        ₹{item.price}
+                      </p>
+                      {item.originalPrice && item.originalPrice > item.price && (
+                        <span className="text-xs text-[#9C8B84] line-through">₹{item.originalPrice}</span>
+                      )}
+                    </div>
                   </div>
-                  {item.cakeMessage && (
-                    <p className="text-xs text-[#802B52] italic">
-                      Message: &quot;{item.cakeMessage}&quot;
-                    </p>
-                  )}
-                  <div className="flex items-baseline gap-2">
-                    <p className="font-sans font-semibold text-lg text-[#962854]">
-                      ₹{item.price}
-                    </p>
-                    {item.originalPrice && item.originalPrice > item.price && (
-                      <span className="text-xs text-[#9C8B84] line-through">₹{item.originalPrice}</span>
-                    )}
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center border border-[#1C0D0A]/20 rounded-lg bg-white px-2 py-1">
+                      <button
+                        onClick={() => updateQuantity(item.id, item.weight, item.quantity - 1)}
+                        className="px-2 font-semibold hover:text-[#962854]"
+                        aria-label="Decrease quantity"
+                      >
+                        -
+                      </button>
+                      <span className="px-3 font-semibold text-sm text-[#1C0D0A]">
+                        {item.quantity}
+                      </span>
+                      <button
+                        onClick={() => updateQuantity(item.id, item.weight, item.quantity + 1)}
+                        className="px-2 font-semibold hover:text-[#962854]"
+                        aria-label="Increase quantity"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      onClick={() => removeItem(item.id, item.weight)}
+                      className="p-2 text-[#5C524E] hover:text-red-600 transition-colors"
+                      title="Remove Item"
+                      aria-label="Remove Item"
+                    >
+                      <span className="material-symbols-outlined text-xl">delete</span>
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center border border-[#1C0D0A]/20 rounded-lg bg-white px-2 py-1">
-                    <button
-                      onClick={() => updateQuantity(item.id, item.weight, item.quantity - 1)}
-                      className="px-2 font-semibold hover:text-[#962854]"
-                      aria-label="Decrease quantity"
-                    >
-                      -
-                    </button>
-                    <span className="px-3 font-semibold text-sm text-[#1C0D0A]">
-                      {item.quantity}
-                    </span>
-                    <button
-                      onClick={() => updateQuantity(item.id, item.weight, item.quantity + 1)}
-                      className="px-2 font-semibold hover:text-[#962854]"
-                      aria-label="Increase quantity"
-                    >
-                      +
-                    </button>
-                  </div>
-                  <button
-                    onClick={() => removeItem(item.id, item.weight)}
-                    className="p-2 text-[#5C524E] hover:text-red-600 transition-colors"
-                    title="Remove Item"
-                    aria-label="Remove Item"
-                  >
-                    <span className="material-symbols-outlined text-xl">delete</span>
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="flex justify-between items-center pt-4">
@@ -241,38 +287,48 @@ export default function CartPage() {
           </h2>
 
           {/* Preferred Delivery Date Selector */}
-          <div className="space-y-2 bg-[#FAF5F0] p-4 rounded-2xl border border-[#E6C184]/30">
-            <label className="text-xs font-bold uppercase tracking-wider text-[#1C0D0A] flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-base text-[#962854]">calendar_month</span>
-              Select Delivery Date
-            </label>
+          <div className="space-y-2.5 bg-[#FAF5F0] p-4 rounded-2xl border border-[#E6C184]/40 shadow-xs">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#1C0D0A] flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-base text-[#962854]">calendar_month</span>
+                Select Delivery Date
+              </label>
+              {has24HourPrep ? (
+                <span className="text-[10px] font-bold text-[#962854] bg-[#962854]/10 border border-[#962854]/30 px-2 py-0.5 rounded-full">
+                  1 Day Lead
+                </span>
+              ) : (
+                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  1h Express
+                </span>
+              )}
+            </div>
             <input
               type="date"
               min={minAllowedDate}
               value={selectedDate}
               onChange={(e) => handleDateChange(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-[#E6C184]/50 bg-white text-xs font-bold text-[#1C0D0A] focus:outline-none focus:ring-2 focus:ring-[#962854]/30"
+              className="w-full px-3 py-2.5 rounded-xl border border-[#E6C184]/50 bg-white text-xs font-bold text-[#1C0D0A] focus:outline-none focus:ring-2 focus:ring-[#962854]/30 transition-all"
             />
 
-            {hasEggless && (
-              <div className="space-y-0.5">
-                <p className="text-[10.5px] text-[#962854] font-semibold flex items-center gap-1">
-                  <span>Minimum date for Eggless: Tomorrow ({tomorrowStr})</span>
-                </p>
-                <p className="text-[10px] text-[#802B52] font-semibold">
-                  • Eggless deliveries start from 01:00 PM onwards (1:00 PM to 9:00 PM)
-                </p>
-              </div>
-            )}
+            <div className="space-y-1 pt-1">
+              <p className="text-[11px] text-[#962854] font-semibold flex items-center gap-1">
+                <span>Earliest delivery: {formatDisplayDate(minAllowedDate)}</span>
+              </p>
+              <p className="text-[10.5px] text-[#5C524E]">
+                {has24HourPrep
+                  ? "• 1st Birthday, Wedding, and Eggless cakes require 1 day advance preparation."
+                  : "• Freshly baked to order. Available delivery slots: 12:00 PM to 09:00 PM."}
+              </p>
+            </div>
 
-            {showTodayError && hasEggless && (
+            {showDateError && (
               <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-800 text-[11px] font-semibold space-y-1">
-                <p>You selected eggless cake(s):</p>
-                <p className="font-bold underline">
-                  {egglessItems.map((i) => i.name).join(", ")}
-                </p>
+                <p className="font-bold">Date Selected is Unavailable</p>
                 <p className="text-red-700 font-normal">
-                  For eggless cakes, you need to select a delivery date at least one day after today. Delivery today is not possible.
+                  {has24HourPrep
+                    ? `Items in your cart require 24 hours advance preparation. Please select ${formatDisplayDate(minAllowedDate)} or later.`
+                    : `Please select ${formatDisplayDate(minAllowedDate)} or later.`}
                 </p>
               </div>
             )}

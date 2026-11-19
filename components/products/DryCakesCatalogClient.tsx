@@ -63,6 +63,8 @@ function DryCakeCard({ p, animDelay = 0 }: { p: Product; animDelay?: number }) {
       price: price,
       quantity: 1,
       eggPreference: "egg",
+      category: "dry-cakes",
+      prepTime: "1 Hour",
     });
 
     setIsAdded(true);

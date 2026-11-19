@@ -2,17 +2,7 @@ node_modules
 .next
 out
 .env
-.env*.local
-.env.*
-!.env.example
+.env.local
 *.log
 .DS_Store
-*.pdf
-
-# Database backups & SQL dumps (Never push to GitHub)
-*.sql
-*.dump
-*.tar
-*.bak
-backups/
-backup/
+PRODUCT_IMAGE

@@ -352,24 +352,16 @@ export default async function HomePage() {
               {/* 3D Base Shadow */}
               <div className="absolute -bottom-4 w-3/4 h-8 bg-[#1C0D0A]/15 rounded-full blur-xl transform scale-x-90 animate-bounce-slow" />
 
-              {/* Layer 1: Revolving Hot-Pink Scalloped Border */}
-              <div className="absolute inset-0 w-full h-full flex items-center justify-center z-10 pointer-events-none animate-wave-border-revolve">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/images/logo_master_border_balanced.png"
-                  alt="Revolving Wavy Scalloped Border Badge"
-                  className="w-full h-full object-contain drop-shadow-xl"
-                />
-              </div>
-
-              {/* Layer 2: Master Inner Logo Content */}
-              <div className="absolute inset-0 w-full h-full flex items-center justify-center z-20 pointer-events-none">
+              {/* Master Logo Graphic - Single Official Lollipop Logo */}
+              <div className="relative w-full h-full flex items-center justify-center z-20">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   id="hero-cake-img"
-                  src="/images/logo_master_inner_balanced.png"
-                  alt="Lollipop The Cake Shop Signature Logo"
-                  className="w-full h-full object-contain select-none cursor-pointer drop-shadow-sm transition-transform duration-300"
+                  src="/logo.png"
+                  alt="Lollipop Cake Shop Logo"
+                  width={550}
+                  height={550}
+                  className="w-full h-full object-contain select-none drop-shadow-2xl transition-transform duration-300 hover:scale-105"
                 />
               </div>
 
@@ -440,12 +432,12 @@ export default async function HomePage() {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="flex sm:grid overflow-x-auto sm:overflow-visible no-scrollbar scrollbar-none scroll-touch snap-x snap-mandatory sm:snap-none -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 pb-3 pt-1 sm:py-0 scroll-pl-4 sm:scroll-pl-0 overscroll-x-contain">
             {OCCASIONS.map((occ) => (
               <Link
                 key={occ.id}
                 href={occ.href}
-                className="group relative bg-white rounded-[28px] p-5 sm:p-6 border border-[#F2EAE4] transition-all duration-300 flex flex-col justify-between overflow-hidden min-h-[310px] h-[310px] shadow-[0_16px_36px_-10px_rgba(140,80,70,0.14),0_6px_16px_-4px_rgba(70,20,30,0.06),0_1px_2px_rgba(0,0,0,0.02)] hover:shadow-[0_22px_44px_-10px_rgba(140,80,70,0.22),0_10px_22px_-6px_rgba(70,20,30,0.10)] hover:-translate-y-1"
+                className="group relative bg-white rounded-[28px] p-5 sm:p-6 border border-[#F2EAE4] transition-all duration-300 flex flex-col justify-between overflow-hidden min-h-[310px] h-[310px] shadow-[0_16px_36px_-10px_rgba(140,80,70,0.14),0_6px_16px_-4px_rgba(70,20,30,0.06),0_1px_2px_rgba(0,0,0,0.02)] hover:shadow-[0_22px_44px_-10px_rgba(140,80,70,0.22),0_10px_22px_-6px_rgba(70,20,30,0.10)] hover:-translate-y-1 w-[80vw] xs:w-[290px] max-w-[310px] min-w-[250px] sm:w-auto sm:max-w-none sm:min-w-0 shrink-0 sm:shrink snap-start"
               >
                 {/* Arch Backdrop */}
                 <div
@@ -546,6 +538,8 @@ export default async function HomePage() {
                 </div>
               </Link>
             ))}
+            {/* Trailing spacer to ensure clean right padding on mobile swipe */}
+            <div className="sm:hidden shrink-0 w-1 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
       </section>
@@ -553,9 +547,10 @@ export default async function HomePage() {
       {/* ───────────────────────────────────────────────────────────────
          5. ALL VARIETIES DYNAMIC CATEGORY SHOWCASE
          ─────────────────────────────────────────────────────────────── */}
-      <section className="py-10 bg-[#FAF3EC]/40 space-y-16 sm:space-y-20">
+      <section className="py-10 bg-[#FAF3EC]/40 space-y-12 sm:space-y-20">
         {CATEGORY_SHOWCASES.map((sec) => {
-          // Retrieve up to 4 items from the catalog for each category section
+          // Retrieve catalog items for each category section
+          // Mobile displays up to 8 items in a smooth horizontal scroll; desktop cleanly shows the first 4 in a grid
           let items = getProductsByCategory(sec.slug, allProducts);
           if (sec.id === "custom-cake") {
             const homeWeddingIds = new Set(
@@ -572,45 +567,81 @@ export default async function HomePage() {
               (p) => !homeBdayIds.has(p.id)
             );
 
-            // Curate 4 premium custom cakes (2 wedding + 2 1st birthday) strictly NOT already on the home page
+            // Curate premium custom cakes strictly NOT already on the home page
             const customPicks = [
               otherWeddingCakes.find((p) => p.id === "wedding-grand-floating-tier-luxury") || otherWeddingCakes[0],
               otherBdayCakes.find((p) => p.id === "bday-baby-shark-underwater-floating-tier") || otherBdayCakes[0],
               otherWeddingCakes.find((p) => p.id === "wedding-crimson-romance-fondant-2tier") || otherWeddingCakes[1],
               otherBdayCakes.find((p) => p.id === "bday-jungle-safari-adventure-2tier") || otherBdayCakes[1],
+              ...otherWeddingCakes.slice(2, 6),
+              ...otherBdayCakes.slice(2, 6),
             ].filter(Boolean) as typeof allProducts;
 
-            items = customPicks.length === 4 ? customPicks : [...otherWeddingCakes.slice(0, 2), ...otherBdayCakes.slice(0, 2)];
+            items = customPicks.length >= 8 ? customPicks.slice(0, 8) : customPicks;
           } else {
-            items = items.slice(0, 4);
+            items = items.slice(0, 8);
           }
 
           if (items.length === 0) {
-            items = allProducts.slice(0, 4);
+            items = allProducts.slice(0, 8);
           }
 
           return (
             <div key={sec.id} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 pb-4 border-b border-[#E6C184]/30 gap-4">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#962854] block mb-1">
+              <div className="flex items-end justify-between mb-4 sm:mb-8 pb-3 sm:pb-4 border-b border-[#E6C184]/30 gap-3">
+                <div className="min-w-0">
+                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.2em] text-[#962854] block mb-0.5 sm:mb-1">
                     {sec.subtitle}
                   </span>
-                  <h2 className="font-display font-bold text-3xl sm:text-4xl text-[#1C0D0A]">{sec.title}</h2>
-                  <p className="text-xs sm:text-sm text-[#5C524E] mt-1">{sec.desc}</p>
+                  <h2 className="font-display font-bold text-2xl sm:text-4xl text-[#1C0D0A] leading-tight">
+                    {sec.title}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#5C524E] mt-0.5 sm:mt-1 line-clamp-1 sm:line-clamp-none">
+                    {sec.desc}
+                  </p>
                 </div>
                 <Link
                   href={sec.href}
-                  className="btn-primary py-2.5 px-6 text-xs font-bold uppercase tracking-wider flex items-center gap-2 self-start md:self-auto"
+                  className="btn-primary py-2 px-3 sm:py-2.5 sm:px-6 text-[10px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1 sm:gap-2 shrink-0 self-end mb-0.5"
                 >
-                  <span>{sec.cta}</span>
+                  <span className="hidden sm:inline">{sec.cta}</span>
+                  <span className="sm:hidden">VIEW ALL</span>
+                  <span className="material-symbols-outlined text-xs sm:text-sm">east</span>
                 </Link>
               </div>
 
-              <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-                {items.map((prod) => (
-                  <ProductCard key={`${sec.id}-${prod.id}`} product={prod} />
+              <div className="flex sm:grid overflow-x-auto sm:overflow-visible no-scrollbar scrollbar-none scroll-touch snap-x snap-mandatory sm:snap-none -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-6 pb-3 pt-1 sm:py-0 scroll-pl-4 sm:scroll-pl-0 items-stretch overscroll-x-contain">
+                {items.map((prod, idx) => (
+                  <div
+                    key={`${sec.id}-${prod.id}`}
+                    className={`shrink-0 sm:shrink w-[74vw] xs:w-[265px] max-w-[285px] min-w-[250px] sm:w-auto sm:max-w-none sm:min-w-0 snap-start flex flex-col h-auto ${
+                      idx >= 4 ? "sm:hidden" : ""
+                    }`}
+                  >
+                    <ProductCard product={prod} />
+                  </div>
                 ))}
+
+                {/* "View All" card at the end of mobile horizontal scroll */}
+                <Link
+                  href={sec.href}
+                  className="sm:hidden shrink-0 snap-start w-[140px] xs:w-[150px] flex flex-col items-center justify-center text-center bg-white border border-[#E8DBD2] rounded-[6px] p-4 text-[#962854] hover:bg-[#FAF0F2] transition-colors group shadow-xs select-none self-stretch"
+                >
+                  <div className="w-12 h-12 rounded-full bg-[#FAF0F2] group-hover:bg-[#962854] text-[#962854] group-hover:text-white flex items-center justify-center mb-3 transition-colors shadow-2xs">
+                    <span className="material-symbols-outlined text-xl transition-transform group-hover:translate-x-0.5">
+                      arrow_forward
+                    </span>
+                  </div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#962854] block">
+                    View All
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#736367] mt-1 line-clamp-1 block">
+                    {sec.title}
+                  </span>
+                </Link>
+
+                {/* Trailing spacer to ensure clean right padding on mobile swipe */}
+                <div className="sm:hidden shrink-0 w-1 pointer-events-none" aria-hidden="true" />
               </div>
             </div>
           );

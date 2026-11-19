@@ -2,9 +2,11 @@
 
 import type { CartItem } from "@/types";
 import { useCart } from "@/components/cart/CartProvider";
+import { getCartItemPrepDetails } from "@/lib/preparation-time";
 
 export default function CartLineItem({ item }: { item: CartItem }) {
   const { updateQuantity, removeItem } = useCart();
+  const prepDetails = getCartItemPrepDetails(item);
 
   return (
     <div className="flex items-center gap-4 py-5 border-b border-[#E6C184]/20">
@@ -32,6 +34,19 @@ export default function CartLineItem({ item }: { item: CartItem }) {
               {item.eggPreference === "eggless" ? "Eggless" : "With Egg"}
             </span>
           )}
+          <span
+            className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${
+              prepDetails.is24Hour
+                ? "bg-[#962854]/10 text-[#962854] border border-[#962854]/30"
+                : "bg-emerald-50 text-emerald-800 border border-emerald-200"
+            }`}
+            title={prepDetails.leadTimeNote}
+          >
+            <span className="material-symbols-outlined text-[12px]">
+              {prepDetails.is24Hour ? "schedule" : "timer"}
+            </span>
+            <span>{prepDetails.shortNotice}</span>
+          </span>
         </div>
         {item.offer && (
           <div className="inline-flex items-center px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold">

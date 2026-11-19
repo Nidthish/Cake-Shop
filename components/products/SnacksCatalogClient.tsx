@@ -104,6 +104,8 @@ export default function SnacksCatalogClient({ products }: { products: Product[] 
       weight,
       quantity: 1,
       eggPreference: "egg",
+      category: "snacks",
+      prepTime: "1 Hour",
     });
 
     setAddedIds((prev) => ({ ...prev, [p.id]: true }));
