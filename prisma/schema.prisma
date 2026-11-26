@@ -21,6 +21,7 @@ model User {
   auditLogs          AuditLog[]
   customCakeRequests CustomCakeRequest[]
   orders             Order[]
+  deviceTokens       AdminDeviceToken[]
 
   @@map("users")
 }
@@ -284,4 +285,67 @@ enum CustomCakeType {
   BENTO
   FIRST_BIRTHDAY
   DREAM_CAKE
+}
+
+// 1. Registered Mobile & Admin Devices
+model AdminDeviceToken {
+  id        String   @id @default(uuid())
+  adminId   BigInt   @map("admin_id") // References User.id (ADMIN, STAFF, or RIDER)
+  token     String   @unique          // FCM registration token (min 80 chars)
+  platform  String   @default("ANDROID") // ANDROID | IOS | WEB
+  deviceId  String?  @map("device_id")
+  isActive  Boolean  @default(true)  @map("is_active")
+  createdAt DateTime @default(now())  @map("created_at")
+  updatedAt DateTime @updatedAt      @map("updated_at")
+
+  admin     User     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([token])
+  @@map("admin_device_tokens")
+}
+
+// 2. Reliable Notification Outbox (Guarantees zero dropped notifications on serverless)
+model NotificationOutbox {
+  id             String             @id @default(uuid())
+  idempotencyKey String             @unique @map("idempotency_key")
+  eventType      String             @map("event_type") // NEW_ORDER | ORDER_STATUS | PAYMENT_SUCCESS | ORDER_CANCELLED
+  orderId        String?            @map("order_id")
+  orderNumber    String?            @map("order_number")
+  title          String
+  body           String
+  data           Json?              // Custom payload: orderId, orderNumber, type, click_action
+  status         NotificationStatus @default(PENDING) // PENDING | PROCESSING | SENT | FAILED
+  attempts       Int                @default(0)
+  maxAttempts    Int                @default(3) @map("max_attempts")
+  lastError      String?            @map("last_error")
+  sentAt         DateTime?          @map("sent_at")
+  nextRetryAt    DateTime?          @map("next_retry_at")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+
+  @@index([status, nextRetryAt])
+  @@index([orderId])
+  @@index([orderNumber])
+  @@map("notification_outbox")
+}
+
+// 3. System Settings (Database credential fallback)
+model SystemSetting {
+  id        String   @id @default(uuid())
+  key       String   @unique // 'firebase_service_account' or 'firebase_client_config'
+  value     String   @db.Text
+  isSecret  Boolean  @default(false) @map("is_secret")
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+
+enum NotificationStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
 }

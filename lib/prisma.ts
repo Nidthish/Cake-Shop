@@ -58,3 +58,4 @@ function createPrismaClient(): PrismaClient {
 }
 
 export const prisma = createPrismaClient();
+export default prisma;

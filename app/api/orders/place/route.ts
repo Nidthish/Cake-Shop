@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { priceOrder, PricingError, COD_MIN_SUBTOTAL } from "@/lib/pricing";
 import { orderStore, generateOrderId, generateDeliveryOtp } from "@/lib/orders";
 import { sendOrderConfirmationEmail } from "@/lib/email";
+import { sendNewOrderNotification } from "@/lib/firebase-notification";
 import { validateDeliverySchedule } from "@/lib/preparation-time";
 import type { Order, ApiError } from "@/types";
 
@@ -128,14 +129,22 @@ export async function POST(req: NextRequest) {
     // Store in OrderStore (Memory & Neon Database)
     await orderStore.create(order);
 
-    // Trigger real-time customer email confirmation (awaited with timeout to prevent serverless freeze)
+    // Trigger real-time customer email confirmation & FCM push notification (awaited with timeout to prevent serverless freeze)
     try {
       await Promise.race([
-        sendOrderConfirmationEmail(order),
-        new Promise((resolve) => setTimeout(resolve, 5000)),
+        Promise.allSettled([
+          sendOrderConfirmationEmail(order),
+          sendNewOrderNotification({
+            id: order.id,
+            orderNumber: order.id,
+            customerName: order.customer.fullName,
+            totalAmount: order.total,
+          }),
+        ]),
+        new Promise((resolve) => setTimeout(resolve, 3500)),
       ]);
     } catch (err) {
-      console.error("❌ Failed to send order confirmation email:", err);
+      console.error("❌ Failed to send notifications:", err);
     }
 
     console.log(`✅ [Direct Order API] Order ${order.id} placed successfully for ${customer.email}`);

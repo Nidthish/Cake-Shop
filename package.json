@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint app components lib types",
     "test": "npx tsx tests/security-suite.ts",
+    "test:fcm": "npx tsx tests/fcm-test.ts",
     "seed:neon": "npx tsx scripts/seed-neon.ts",
     "seed:new-cakes": "npx tsx scripts/seed-new-cakes-to-neon.ts",
     "seed:db": "npx tsx scripts/seed-neon.ts"
@@ -17,6 +18,8 @@
     "@eslint/eslintrc": "^3.3.7",
     "@neondatabase/serverless": "^1.2.0",
     "@prisma/client": "^5.22.0",
+    "firebase-admin": "^14.5.1",
+    "google-auth-library": "^11.3.4",
     "jspdf": "^4.2.1",
     "mysql2": "^3.24.4",
     "next": "15.5.25",

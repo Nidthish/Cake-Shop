@@ -143,8 +143,8 @@ assert(
   "Delivery day after tomorrow at 2 PM is accepted"
 );
 
-// 4. Afternoon scenario: Order at 2:00 PM
-console.log("\n--- 4. Testing Afternoon Scenario: Order at 2:00 PM ---");
+// 4. Afternoon scenario: Order at 2:00 PM (24h preparation time)
+console.log("\n--- 4. Testing Afternoon Scenario: Order at 2:00 PM (24h Prep Time) ---");
 // Simulate current time: Nov 17, 2026 at 14:00:00 IST (UTC: 08:30:00)
 const orderTime2pmIST = new Date(Date.UTC(2026, 10, 17, 8, 30, 0));
 
@@ -156,26 +156,47 @@ assert(
 
 const slotsForTomorrow2pm = getAvailableDeliveryTimesForDate("2026-11-18", false, true, orderTime2pmIST);
 assert(
-  slotsForTomorrow2pm.includes("12:00 PM"),
-  "Tomorrow 12:00 PM IS available - no individual slot lockout on valid future delivery dates"
+  !slotsForTomorrow2pm.includes("12:00 PM"),
+  "Tomorrow 12:00 PM is NOT available for 2 PM order (less than 24h preparation time)"
+);
+assert(
+  !slotsForTomorrow2pm.includes("01:30 PM"),
+  "Tomorrow 01:30 PM is NOT available for 2 PM order (less than 24h preparation time)"
 );
 assert(
   slotsForTomorrow2pm.includes("02:00 PM"),
-  "Tomorrow 02:00 PM IS available"
+  "Tomorrow 02:00 PM IS available for 2 PM order (meets 24h preparation time)"
 );
 assert(
   slotsForTomorrow2pm.includes("06:00 PM"),
-  "Tomorrow 06:00 PM IS available"
+  "Tomorrow 06:00 PM IS available for 2 PM order (> 24h preparation time)"
 );
 
-const validCheckTomorrowEarly = validateDeliverySchedule(
+const invalidCheckTomorrowEarly = validateDeliverySchedule(
   { date: "2026-11-18", timeSlot: "12:00 PM" },
   cart3,
   orderTime2pmIST
 );
 assert(
-  validCheckTomorrowEarly.isValid === true,
-  "Delivery tomorrow at 12:00 PM is valid without slot restriction"
+  invalidCheckTomorrowEarly.isValid === false,
+  "Delivery tomorrow at 12:00 PM is rejected (less than 24h preparation time)"
+);
+
+const validCheckTomorrowMet = validateDeliverySchedule(
+  { date: "2026-11-18", timeSlot: "02:00 PM" },
+  cart3,
+  orderTime2pmIST
+);
+assert(
+  validCheckTomorrowMet.isValid === true,
+  "Delivery tomorrow at 02:00 PM is accepted (exactly 24h preparation time)"
+);
+
+// Check day after tomorrow has all slots available
+const slotsForDayAfter2pm = getAvailableDeliveryTimesForDate("2026-11-19", false, true, orderTime2pmIST);
+assert(
+  slotsForDayAfter2pm.includes("12:00 PM") && slotsForDayAfter2pm.includes("09:00 PM"),
+  "Day after tomorrow has all delivery slots open"
 );
 
 // 5. Normal cake with egg: 1 hour lead time

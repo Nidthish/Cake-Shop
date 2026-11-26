@@ -460,10 +460,10 @@ export function getEarliestDeliveryMs(has24HourPrep: boolean, customNow?: Date):
 }
 
 /**
- * Returns the list of available delivery slots for a given date.
- * - For past dates: returns empty array.
- * - For today: filters out any slots earlier than (now + 1 hour).
- * - For tomorrow or future dates: returns all standard slots (no slot-by-slot restrictions).
+ * Returns the list of available delivery slots for a given date,
+ * strictly filtering out any slots that occur earlier than (current time + preparation time).
+ * - 24-hour items (1st birthday, wedding cakes, eggless cakes): requires 24 hours from order time.
+ * - 1-hour items (with egg cakes, snacks, dry cakes, bento cakes): requires 1 hour from order time.
  */
 export function getAvailableDeliveryTimesForDate(
   dateStr: string,
@@ -472,30 +472,13 @@ export function getAvailableDeliveryTimesForDate(
   customNow?: Date
 ): string[] {
   const allSlots = hasEggless ? EGGLESS_DELIVERY_TIMES : WITH_EGG_DELIVERY_TIMES;
-  const now = customNow || new Date();
-  const { dateStr: todayStr, hours: currentHours, minutes: currentMinutes } = getISTDateParts(now);
+  const earliestAllowedMs = getEarliestDeliveryMs(has24HourPrep, customNow);
 
-  if (dateStr < todayStr) {
-    return [];
-  }
-
-  // Same-day check
-  if (dateStr === todayStr) {
-    // If order contains 24h items, today is not available
-    if (has24HourPrep) {
-      return [];
-    }
-    const currentTotalMinutes = currentHours * 60 + currentMinutes + 60; // 1 hour prep
-    return allSlots.filter((slot) => {
-      const parsed = parseTimeSlot(slot);
-      if (!parsed) return false;
-      const slotTotalMinutes = parsed.hours * 60 + parsed.minutes;
-      return slotTotalMinutes >= currentTotalMinutes;
-    });
-  }
-
-  // Tomorrow or any future date: all standard slots are available
-  return allSlots;
+  return allSlots.filter((slot) => {
+    const slotMs = getSlotTimestampMs(dateStr, slot);
+    if (slotMs === null) return false;
+    return slotMs >= earliestAllowedMs;
+  });
 }
 
 /**
@@ -520,30 +503,39 @@ export interface DateOption {
 }
 
 /**
- * Generates quick date chip options starting from minAllowedDeliveryDate.
+ * Generates quick date chip options starting from minAllowedDeliveryDate,
+ * automatically omitting any date that has 0 available delivery slots.
  */
 export function getValidDateOptions(
   hasEggless: boolean,
   has24HourPrep: boolean,
   customNow?: Date,
-  count: number = 3
+  lookaheadDays: number = 7
 ): DateOption[] {
   const now = customNow || new Date();
   const { dateStr: todayStr } = getISTDateParts(now);
-  const minDate = getMinAllowedDeliveryDate(hasEggless, has24HourPrep, now);
-  const options: DateOption[] = [];
-
-  const [minY, minM, minD] = minDate.split("-").map(Number);
-  const minDateObj = new Date(minY, minM - 1, minD, 12, 0, 0);
-
   const tomorrowObj = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   const { dateStr: tomorrowStr } = getISTDateParts(tomorrowObj);
   const dayAfterObj = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
   const { dateStr: dayAfterStr } = getISTDateParts(dayAfterObj);
 
-  for (let offset = 0; offset < count; offset++) {
-    const target = new Date(minDateObj.getTime() + offset * 24 * 60 * 60 * 1000);
+  const options: DateOption[] = [];
+
+  for (let offset = 0; offset < lookaheadDays; offset++) {
+    const target = new Date(now.getTime() + offset * 24 * 60 * 60 * 1000);
     const { dateStr } = getISTDateParts(target);
+
+    const validSlots = getAvailableDeliveryTimesForDate(
+      dateStr,
+      hasEggless,
+      has24HourPrep,
+      now
+    );
+
+    // Skip dates with 0 valid delivery slots
+    if (validSlots.length === 0) {
+      continue;
+    }
 
     let label = formatDisplayDate(dateStr);
     if (dateStr === todayStr) {
@@ -558,8 +550,10 @@ export function getValidDateOptions(
       dateStr,
       label,
       sub: formatDisplayDate(dateStr),
-      availableSlotCount: hasEggless ? EGGLESS_DELIVERY_TIMES.length : WITH_EGG_DELIVERY_TIMES.length,
+      availableSlotCount: validSlots.length,
     });
+
+    if (options.length >= 3) break;
   }
 
   return options;
@@ -567,16 +561,8 @@ export function getValidDateOptions(
 
 /**
  * Computes the absolute minimum allowed date string (YYYY-MM-DD) for ordering.
- * - For 24-hour items (1st birthday, wedding cakes, eggless cakes):
- *   - Must be ordered at least 1 day in advance.
- *   - Deliveries end at 9:00 PM (21:00 IST).
- *   - If ordered at or after 9:00 PM (21:00 IST) (e.g., night at 10 PM),
- *     24 hours later completes after shop closing time tomorrow, so earliest
- *     delivery date is Day After Tomorrow (+2 days).
- *   - Otherwise, earliest delivery date is Tomorrow (+1 day).
- * - For standard 1-hour items:
- *   - Same-day delivery allowed until 8:00 PM (20:00 IST).
- *   - After 8:00 PM, earliest date is Tomorrow (+1 day).
+ * Finds the first calendar date (today, tomorrow, or day after) that has at least
+ * one available delivery slot meeting the preparation time window.
  */
 export function getMinAllowedDeliveryDate(
   hasEggless: boolean,
@@ -584,19 +570,25 @@ export function getMinAllowedDeliveryDate(
   customNow?: Date
 ): string {
   const now = customNow || new Date();
-  const { hours } = getISTDateParts(now);
 
-  if (has24HourPrep) {
-    const isPastCutoff = hours >= 21;
-    const daysToAdd = isPastCutoff ? 2 : 1;
-    const target = new Date(now.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
-    return getISTDateParts(target).dateStr;
+  // Search ahead up to 5 days to find the first date with at least one valid slot
+  for (let offset = 0; offset < 5; offset++) {
+    const target = new Date(now.getTime() + offset * 24 * 60 * 60 * 1000);
+    const { dateStr } = getISTDateParts(target);
+    const validSlots = getAvailableDeliveryTimesForDate(
+      dateStr,
+      hasEggless,
+      has24HourPrep,
+      now
+    );
+    if (validSlots.length > 0) {
+      return dateStr;
+    }
   }
 
-  const isPastSameDayCutoff = hours >= 20;
-  const daysToAdd = isPastSameDayCutoff ? 1 : 0;
-  const target = new Date(now.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
-  return getISTDateParts(target).dateStr;
+  // Fallback: tomorrow
+  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  return getISTDateParts(tomorrow).dateStr;
 }
 
 /**
@@ -622,12 +614,42 @@ export function validateDeliverySchedule(
       const itemNames = items24h.map((i) => i.name).join(", ");
       return {
         isValid: false,
-        error: `Your order includes specialty items (${itemNames}) requiring 1 day advance preparation. Earliest delivery date is ${formatDisplayDate(minDate)}.`,
+        error: `Your order includes specialty items (${itemNames}) requiring 24 hours advance preparation. Earliest delivery date is ${formatDisplayDate(minDate)}.`,
       };
     }
     return {
       isValid: false,
       error: `Earliest delivery date is ${formatDisplayDate(minDate)}.`,
+    };
+  }
+
+  // Slot timing validation
+  const slotMs = getSlotTimestampMs(schedule.date, schedule.timeSlot);
+  if (slotMs === null) {
+    return {
+      isValid: false,
+      error: `Please enter a valid time (e.g. 05:30 PM).`,
+    };
+  }
+
+  // 5-minute grace period for checkout completion
+  const earliestAllowedMs = getEarliestDeliveryMs(has24Hour, now);
+  const gracePeriodMs = 5 * 60 * 1000;
+
+  if (slotMs < earliestAllowedMs - gracePeriodMs) {
+    const availableSlots = getAvailableDeliveryTimesForDate(schedule.date, hasEggless, has24Hour, now);
+    const earliestSlot = availableSlots[0] || (hasEggless ? "01:00 PM" : "12:00 PM");
+
+    if (has24Hour) {
+      return {
+        isValid: false,
+        error: `Specialty items in your cart require 24 hours preparation. For ${formatDisplayDate(schedule.date)}, earliest available delivery is ${earliestSlot}.`,
+      };
+    }
+
+    return {
+      isValid: false,
+      error: `Freshly baked items require at least 1 hour preparation time. Earliest delivery is ${earliestSlot}.`,
     };
   }
 
@@ -639,22 +661,6 @@ export function validateDeliverySchedule(
         isValid: false,
         error: "For eggless cakes, deliveries start from 01:00 PM onwards.",
       };
-    }
-  }
-
-  // Same-day order notice check
-  const { dateStr: todayStr, hours: currentHours, minutes: currentMinutes } = getISTDateParts(now);
-  if (schedule.date === todayStr) {
-    const parsed = parseTimeSlot(schedule.timeSlot);
-    if (parsed) {
-      const currentTotalMinutes = currentHours * 60 + currentMinutes + 60; // 1 hour prep
-      const slotTotalMinutes = parsed.hours * 60 + parsed.minutes;
-      if (slotTotalMinutes < currentTotalMinutes - 5) {
-        return {
-          isValid: false,
-          error: "Orders for today require at least 1 hour advance preparation time.",
-        };
-      }
     }
   }
 

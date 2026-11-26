@@ -69,18 +69,19 @@ export default function CheckoutPage() {
     }
   }, [minDate, date]);
 
-  // Standard Delivery Time Slots based on egg preference
+  // Delivery Time Slots calculated dynamically based on Date, Current Time, and Preparation Time
   const availableDeliveryTimes = useMemo(
-    () => (hasEggless ? EGGLESS_DELIVERY_TIMES : WITH_EGG_DELIVERY_TIMES),
-    [hasEggless]
+    () => getAvailableDeliveryTimesForDate(date, hasEggless, has24HourPrep),
+    [date, hasEggless, has24HourPrep]
   );
 
   const [timeSlot, setTimeSlot] = useState(() => {
-    return hasEggless ? "01:00 PM" : "12:00 PM";
+    const initialSlots = getAvailableDeliveryTimesForDate(minDate, hasEggless, has24HourPrep);
+    return initialSlots[0] || (hasEggless ? "01:00 PM" : "12:00 PM");
   });
   const [customTime, setCustomTime] = useState("");
 
-  // Auto-switch timeSlot if current slot is outside the available list
+  // Auto-switch timeSlot if current slot is outside the available list for the selected date
   useEffect(() => {
     if (timeSlot !== "CUSTOM") {
       if (availableDeliveryTimes.length > 0 && !availableDeliveryTimes.includes(timeSlot)) {
@@ -703,7 +704,11 @@ export default function CheckoutPage() {
                       <label htmlFor="deliveryTimeSlot" className="text-xs font-bold uppercase tracking-wider text-[#5C524E]">
                         Specific Delivery Time *
                       </label>
-                      {hasEggless ? (
+                      {availableDeliveryTimes.length > 0 && availableDeliveryTimes[0] !== (hasEggless ? "01:00 PM" : "12:00 PM") ? (
+                        <span className="text-[11px] font-bold text-[#802B52] bg-[#FAF5EE] border border-[#E6C184]/40 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+                          Available: {availableDeliveryTimes[0]} – 09:00 PM
+                        </span>
+                      ) : hasEggless ? (
                         <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
                           Eggless: 01:00 PM – 09:00 PM
                         </span>
@@ -729,19 +734,25 @@ export default function CheckoutPage() {
                             : "border-[#E6DBCE] bg-white focus:border-[#802B52] focus:ring-[#802B52]/20"
                             }`}
                         >
-                          <optgroup
-                            label={
-                              hasEggless
-                                ? "Eggless Delivery Slots (01:00 PM to 09:00 PM)"
-                                : "With Egg Delivery Slots (12:00 PM to 09:00 PM)"
-                            }
-                          >
-                            {availableDeliveryTimes.map((t) => (
-                              <option key={t} value={t}>
-                                {t}
-                              </option>
-                            ))}
-                          </optgroup>
+                          {availableDeliveryTimes.length > 0 ? (
+                            <optgroup
+                              label={
+                                hasEggless
+                                  ? "Eggless Delivery Hours (01:00 PM to 09:00 PM)"
+                                  : "Bakery Delivery Hours (12:00 PM to 09:00 PM)"
+                              }
+                            >
+                              {availableDeliveryTimes.map((t) => (
+                                <option key={t} value={t}>
+                                  {t}
+                                </option>
+                              ))}
+                            </optgroup>
+                          ) : (
+                            <option value="" disabled>
+                              No delivery times available for this date (advance preparation required)
+                            </option>
+                          )}
                           <option value="CUSTOM">Custom Exact Time...</option>
                         </select>
                       </div>
@@ -769,9 +780,11 @@ export default function CheckoutPage() {
                     )}
 
                     <p className="text-[11px] text-[#7A6B72] mt-2">
-                      {hasEggless
+                      {has24HourPrep
+                        ? "• 1st Birthday, Wedding & Eggless cakes require 24 hours advance preparation. Available times reflect your preparation window."
+                        : hasEggless
                         ? "• Eggless cakes require specialized batter formulation & chilling. Deliveries begin from 01:00 PM (up to 09:00 PM)."
-                        : "• Freshly baked to order. Available delivery slots: 12:00 PM to 09:00 PM."}
+                        : "• Freshly baked to order with 1 hour preparation time. Available delivery slots: 12:00 PM to 09:00 PM."}
                     </p>
                   </div>
                 </div>

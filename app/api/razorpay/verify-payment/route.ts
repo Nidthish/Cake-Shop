@@ -3,6 +3,7 @@ import { z } from "zod";
 import { verifyPaymentSignature, createRazorpayRefund, isRazorpayConfigured } from "@/lib/razorpay";
 import { orderStore } from "@/lib/orders";
 import { sendOrderConfirmationEmail } from "@/lib/email";
+import { sendNewOrderNotification } from "@/lib/firebase-notification";
 import type { ApiError } from "@/types";
 
 export const runtime = "nodejs";
@@ -171,14 +172,22 @@ export async function POST(req: NextRequest) {
     }
 
     if (updated) {
-      // Trigger automatic receipt & invoice email (awaited with timeout to prevent serverless freeze)
+      // Trigger automatic receipt & invoice email and FCM push notification (awaited with timeout to prevent serverless freeze)
       try {
         await Promise.race([
-          sendOrderConfirmationEmail(updated),
-          new Promise((resolve) => setTimeout(resolve, 5000)),
+          Promise.allSettled([
+            sendOrderConfirmationEmail(updated),
+            sendNewOrderNotification({
+              id: updated.id,
+              orderNumber: updated.id,
+              customerName: updated.customer?.fullName,
+              totalAmount: updated.total,
+            }),
+          ]),
+          new Promise((resolve) => setTimeout(resolve, 3500)),
         ]);
-      } catch (emailErr) {
-        console.error("⚠️ [Email Trigger Notice] Failed to send order receipt:", emailErr);
+      } catch (err) {
+        console.error("⚠️ [Notification Trigger Notice] Failed to send order confirmation/notification:", err);
       }
     }
 
