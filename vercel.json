@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/admin/notifications/process-outbox",
-      "schedule": "* * * * *"
+      "schedule": "0 0 * * *"
     }
   ]
 }

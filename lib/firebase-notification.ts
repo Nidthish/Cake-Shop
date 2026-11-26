@@ -195,9 +195,13 @@ export async function enqueueNotification(options: {
 
     if (options.immediateDispatch) {
       const dispatched = await dispatchOutboxNotification(outbox.id, options.targetUserId);
+      // Opportunistically retry any older pending/failed outbox items in the background
+      // so retries happen promptly even when Vercel Hobby limits cron jobs to once per day.
+      triggerOutboxSweepIfDue();
       return { outbox, dispatched };
     }
 
+    triggerOutboxSweepIfDue();
     return { outbox, dispatched: false };
   } catch (err: any) {
     console.error("❌ [FCM Outbox Enqueue Error]:", err?.message || err);
@@ -313,6 +317,22 @@ export async function dispatchOutboxNotification(
     });
     return false;
   }
+}
+
+let lastOutboxSweepAt = 0;
+const OUTBOX_SWEEP_COOLDOWN_MS = 60 * 1000;
+
+/**
+ * Opportunistically triggers a non-blocking outbox retry sweep at most once per minute.
+ * Keeps failed notification retries responsive on Vercel Hobby (which limits crons to daily).
+ */
+function triggerOutboxSweepIfDue() {
+  const now = Date.now();
+  if (now - lastOutboxSweepAt < OUTBOX_SWEEP_COOLDOWN_MS) return;
+  lastOutboxSweepAt = now;
+  processNotificationOutbox(10).catch((err) => {
+    console.warn("⚠️ [FCM Outbox Opportunistic Sweep]:", err?.message || err);
+  });
 }
 
 // 8. Batch process pending notifications from the outbox (Used by cron job)
