@@ -109,28 +109,28 @@ export default function Navbar() {
         id="main-header"
         className={`${
           isProductPage ? "relative" : "relative lg:sticky lg:top-2.5"
-        } z-50 w-full px-3 sm:px-6 lg:px-10 pt-2 sm:pt-2.5 pointer-events-none bg-transparent`}
+        } z-50 w-full px-0 pt-0 lg:px-10 lg:pt-2.5 pointer-events-none bg-transparent`}
       >
-        <div className="pointer-events-auto max-w-[1380px] mx-auto bg-white/80 backdrop-blur-xl shadow-[0_12px_32px_-8px_rgba(158,16,63,0.18),0_4px_12px_-2px_rgba(90,39,32,0.08)] rounded-2xl sm:rounded-full border border-[#F5D6E4] px-4 sm:px-6 lg:px-7 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4 transition-all duration-300">
+        <div className="pointer-events-auto w-full bg-white/85 lg:bg-white/80 backdrop-blur-xl shadow-[0_4px_16px_-4px_rgba(158,16,63,0.10)] lg:shadow-[0_12px_32px_-8px_rgba(158,16,63,0.18),0_4px_12px_-2px_rgba(90,39,32,0.08)] rounded-none lg:rounded-full border-b border-[#F5D6E4]/80 lg:border lg:border-[#F5D6E4] lg:max-w-[1380px] lg:mx-auto px-3 min-[380px]:px-4 sm:px-6 lg:px-7 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4 transition-all duration-300">
           <Link
             href="/"
-            className="relative flex items-center gap-1 group flex-shrink-0 focus:outline-none"
+            className="relative flex items-center gap-0.5 sm:gap-1 group min-w-0 lg:flex-shrink-0 focus:outline-none"
           >
             {/* Animated Cherry/Berry accent perched top-left of 'L' */}
             <svg
               viewBox="0 0 24 24"
-              className="w-5 h-5 -mr-2 -mt-4 shrink-0 animate-cherry-bob group-hover:scale-125 transition-transform duration-300"
+              className="w-4 h-4 sm:w-5 sm:h-5 -mr-1.5 sm:-mr-2 -mt-2.5 sm:-mt-3.5 lg:-mt-4 shrink-0 animate-cherry-bob group-hover:scale-125 transition-transform duration-300"
               aria-hidden="true"
             >
               <circle cx="11" cy="14" r="6.5" fill="#EB3A7E" />
               <circle cx="15" cy="12" r="5" fill="#FF7EB3" />
               <path d="M10 7.5C11 4 14 3 16 4" stroke="#4D8B31" strokeWidth="2.2" strokeLinecap="round" fill="none" />
             </svg>
-            <span className="font-display font-semibold text-lg sm:text-xl text-[#5A2720] tracking-tight leading-none group-hover:text-[#EB3A7E] transition-colors whitespace-nowrap">
+            <span className="font-display font-semibold text-[15px] min-[360px]:text-base min-[400px]:text-lg sm:text-xl text-[#5A2720] tracking-tight leading-none group-hover:text-[#EB3A7E] transition-colors truncate">
               Lollipop Cake Shop
             </span>
             {/* Animated Heart top-right of 'Shop' */}
-            <span className="text-[#EB3A7E] text-sm -mt-4 ml-0.5 animate-float-fast group-hover:scale-125 transition-transform duration-300">
+            <span className="text-[#EB3A7E] text-xs sm:text-sm -mt-2.5 sm:-mt-3.5 lg:-mt-4 ml-0.5 shrink-0 animate-float-fast group-hover:scale-125 transition-transform duration-300">
               ♥
             </span>
           </Link>
@@ -161,24 +161,24 @@ export default function Navbar() {
             })}
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
+          <div className="flex items-center gap-0.5 min-[380px]:gap-1.5 sm:gap-2.5 flex-shrink-0">
             <button
-              className="search-toggle-btn p-2 text-[#5A2720] hover:text-[#EB3A7E] hover:bg-[#FCECF0] rounded-full transition-colors flex items-center justify-center"
+              className="search-toggle-btn p-1.5 min-[380px]:p-2 text-[#5A2720] hover:text-[#EB3A7E] hover:bg-[#FCECF0] rounded-full transition-colors flex items-center justify-center"
               aria-label="Search"
               onClick={() => setSearchOpen(true)}
               suppressHydrationWarning
             >
-              <span className="material-symbols-outlined text-2xl">search</span>
+              <span className="material-symbols-outlined text-[22px] sm:text-2xl">search</span>
             </button>
             <Link
               href="/cart"
-              className="relative p-2 text-[#5A2720] hover:text-[#EB3A7E] hover:bg-[#FCECF0] rounded-full transition-colors flex items-center justify-center"
+              className="relative p-1.5 min-[380px]:p-2 text-[#5A2720] hover:text-[#EB3A7E] hover:bg-[#FCECF0] rounded-full transition-colors flex items-center justify-center"
               aria-label="Cart"
               title="View Cart"
             >
-              <span className="material-symbols-outlined text-2xl">shopping_bag</span>
+              <span className="material-symbols-outlined text-[22px] sm:text-2xl">shopping_bag</span>
               <span
-                className={`cart-badge-count absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1 bg-[#EB3A7E] text-white text-[11px] font-bold rounded-full flex items-center justify-center shadow-sm transition-transform ${
+                className={`cart-badge-count absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] sm:min-w-[20px] sm:h-5 px-1 bg-[#EB3A7E] text-white text-[10px] sm:text-[11px] font-bold rounded-full flex items-center justify-center shadow-sm transition-transform ${
                   itemCount > 0 ? "scale-105" : "scale-100"
                 }`}
               >
@@ -197,12 +197,12 @@ export default function Navbar() {
               <span className="material-symbols-outlined text-2xl">local_shipping</span>
             </Link>
             <button
-              className="mobile-menu-toggle lg:hidden p-2 text-[#5A2720] hover:text-[#EB3A7E] hover:bg-[#FCECF0] rounded-full transition-colors flex items-center justify-center"
+              className="mobile-menu-toggle lg:hidden p-1.5 min-[380px]:p-2 text-[#5A2720] hover:text-[#EB3A7E] hover:bg-[#FCECF0] rounded-full transition-colors flex items-center justify-center"
               aria-label="Open Menu"
               onClick={() => setDrawerOpen(true)}
               suppressHydrationWarning
             >
-              <span className="material-symbols-outlined text-2xl">menu</span>
+              <span className="material-symbols-outlined text-[22px] sm:text-2xl">menu</span>
             </button>
           </div>
         </div>
@@ -225,11 +225,11 @@ export default function Navbar() {
         }`}
       >
         {/* Drawer Header */}
-        <div className="flex-shrink-0 flex items-center justify-between border-b border-[#EBC9C4]/60 px-4 py-3.5 bg-[#FFF9F6]">
+        <div className="flex-shrink-0 flex items-center justify-between gap-2 border-b border-[#EBC9C4]/60 px-4 py-3.5 bg-[#FFF9F6]">
           <Link
             href="/"
             onClick={() => setDrawerOpen(false)}
-            className="flex items-center gap-1.5 font-display font-semibold text-lg text-[#5A2720] tracking-tight hover:text-[#A71349] transition-colors"
+            className="flex items-center gap-1.5 min-w-0 font-display font-semibold text-base min-[360px]:text-lg text-[#5A2720] tracking-tight hover:text-[#A71349] transition-colors"
           >
             <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
               <circle cx="9" cy="15" r="4.5" fill="#A71349" />
@@ -237,7 +237,7 @@ export default function Navbar() {
               <path d="M9 10.5C10 6 13 4 16 4" stroke="#4D8B31" strokeWidth="2" strokeLinecap="round" fill="none" />
               <path d="M15 10C14.5 7 14 5.5 16 4" stroke="#4D8B31" strokeWidth="1.8" strokeLinecap="round" fill="none" />
             </svg>
-            <span>Lollipop Cake Shop</span>
+            <span className="truncate">Lollipop Cake Shop</span>
           </Link>
           <button
             className="p-1.5 text-[#75534F] hover:text-[#36130D] rounded-full hover:bg-[#FAE6E6] transition-colors cursor-pointer flex items-center justify-center"
@@ -371,11 +371,11 @@ export default function Navbar() {
       {/* Search Modal */}
       {searchOpen && (
         <div
-          className="fixed inset-0 bg-black/60 z-50 backdrop-blur-sm flex items-start justify-center pt-24 px-4"
+          className="fixed inset-0 bg-black/60 z-50 backdrop-blur-sm flex items-start justify-center pt-16 sm:pt-24 px-3 sm:px-4"
           onClick={() => setSearchOpen(false)}
         >
           <div
-            className="bg-[#FFF9F5] w-full max-w-2xl rounded-3xl p-6 shadow-2xl border border-[#E6C184]/40 relative"
+            className="bg-[#FFF9F5] w-full max-w-2xl rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl border border-[#E6C184]/40 relative"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3 border-b border-[#E6C184]/30 pb-4">
