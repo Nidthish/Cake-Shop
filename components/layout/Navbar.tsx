@@ -18,17 +18,22 @@ const NAV_LINKS: { href: string; label: string; icon?: string }[] = [
   { href: "/about", label: "About Us" },
 ];
 
-const DRAWER_LINKS = [
-  { href: "/", label: "Home", icon: "home" },
-  { href: "/cakes", label: "Cakes", icon: "cake" },
-  { href: "/dry-cakes", label: "Dry Cakes", icon: "bakery_dining" },
-  { href: "/custom-cake", label: "Customized Cakes", icon: "cake" },
-  { href: "/first-birthday", label: "1st Birthday", icon: "child_care" },
-  { href: "/wedding-cakes", label: "Wedding Cakes", icon: "favorite" },
-  { href: "/bento-cake", label: "Bento Cake", icon: "lunch_dining" },
+const SHOP_LINKS = [
+  { href: "/cakes", label: "All cakes", icon: "cake" },
+  { href: "/dry-cakes", label: "Dry cakes", icon: "bakery_dining" },
+  { href: "/bento-cake", label: "Bento cakes", icon: "lunch_dining" },
   { href: "/snacks", label: "Snacks", icon: "cookie" },
-  { href: "/track-order", label: "Track My Order", icon: "local_shipping" },
-  { href: "/about", label: "About Us", icon: "info" },
+];
+
+const OCCASION_LINKS = [
+  { href: "/custom-cake", label: "Customised cakes", icon: "cake" },
+  { href: "/first-birthday", label: "1st birthday cakes", icon: "child_care" },
+  { href: "/wedding-cakes", label: "Wedding cakes", icon: "favorite" },
+];
+
+const UTILITY_LINKS = [
+  { href: "/track-order", label: "Track my order", icon: "local_shipping" },
+  { href: "/about", label: "About us", icon: "info" },
 ];
 
 export default function Navbar() {
@@ -38,10 +43,6 @@ export default function Navbar() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-
-  if (pathname?.startsWith("/admin")) {
-    return null;
-  }
 
   useEffect(() => {
     const isPanelOpen = drawerOpen || searchOpen;
@@ -85,23 +86,56 @@ export default function Navbar() {
     router.push(`/products/${id}`);
   }
 
+  if (pathname?.startsWith("/admin")) {
+    return null;
+  }
+
   const isTrackActive =
     pathname === "/track-order" || pathname?.startsWith("/search-order");
+
+  const isProductPage =
+    pathname === "/cakes" ||
+    pathname === "/dry-cakes" ||
+    pathname === "/custom-cake" ||
+    pathname === "/first-birthday" ||
+    pathname === "/wedding-cakes" ||
+    pathname === "/bento-cake" ||
+    pathname === "/snacks" ||
+    pathname?.startsWith("/products");
 
   return (
     <>
       <header
         id="main-header"
-        className="relative z-50 w-full glass-header border-b border-[#E6C184]/20 transition-all duration-300"
+        className={`${
+          isProductPage ? "relative" : "relative lg:sticky lg:top-2.5"
+        } z-50 w-full px-3 sm:px-6 lg:px-10 pt-2 sm:pt-2.5 pointer-events-none bg-transparent`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-2 sm:gap-4">
-          <Link href="/" className="flex flex-col group flex-shrink-0">
-            <span className="font-display font-bold text-xl sm:text-2xl lg:text-[24px] text-[#1C0D0A] tracking-[0.02em] leading-tight group-hover:text-[#962854] transition-colors whitespace-nowrap">
+        <div className="pointer-events-auto max-w-[1380px] mx-auto bg-white/80 backdrop-blur-xl shadow-[0_12px_32px_-8px_rgba(158,16,63,0.18),0_4px_12px_-2px_rgba(90,39,32,0.08)] rounded-2xl sm:rounded-full border border-[#F5D6E4] px-4 sm:px-6 lg:px-7 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4 transition-all duration-300">
+          <Link
+            href="/"
+            className="relative flex items-center gap-1 group flex-shrink-0 focus:outline-none"
+          >
+            {/* Animated Cherry/Berry accent perched top-left of 'L' */}
+            <svg
+              viewBox="0 0 24 24"
+              className="w-5 h-5 -mr-2 -mt-4 shrink-0 animate-cherry-bob group-hover:scale-125 transition-transform duration-300"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="14" r="6.5" fill="#EB3A7E" />
+              <circle cx="15" cy="12" r="5" fill="#FF7EB3" />
+              <path d="M10 7.5C11 4 14 3 16 4" stroke="#4D8B31" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+            </svg>
+            <span className="font-display font-semibold text-lg sm:text-xl text-[#5A2720] tracking-tight leading-none group-hover:text-[#EB3A7E] transition-colors whitespace-nowrap">
               Lollipop Cake Shop
+            </span>
+            {/* Animated Heart top-right of 'Shop' */}
+            <span className="text-[#EB3A7E] text-sm -mt-4 ml-0.5 animate-float-fast group-hover:scale-125 transition-transform duration-300">
+              ♥
             </span>
           </Link>
 
-          <nav aria-label="Main Navigation" className="hidden lg:flex items-center gap-3 xl:gap-5 text-[12px] xl:text-[13px] uppercase tracking-wider font-semibold whitespace-nowrap">
+          <nav aria-label="Main Navigation" className="hidden lg:flex items-center gap-1.5 xl:gap-2.5 text-[12px] xl:text-[13px] uppercase tracking-wider font-semibold whitespace-nowrap">
             {NAV_LINKS.map((l) => {
               const isActive =
                 l.href === "/"
@@ -111,9 +145,9 @@ export default function Navbar() {
                 <Link
                   key={l.href}
                   href={l.href}
-                  className={`nav-link flex items-center gap-1 transition-colors whitespace-nowrap ${isActive
-                      ? "active text-[#962854]"
-                      : "text-[#5C524E] hover:text-[#1C0D0A]"
+                  className={`relative px-2.5 py-1.5 rounded-full flex items-center gap-1 transition-all duration-200 whitespace-nowrap focus:outline-none ${isActive
+                      ? "bg-[#EB3A7E]/12 text-[#EB3A7E] shadow-2xs"
+                      : "text-[#5A2720] hover:text-[#EB3A7E] hover:bg-white/60"
                     }`}
                 >
                   {l.icon && (
@@ -129,7 +163,7 @@ export default function Navbar() {
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
             <button
-              className="search-toggle-btn p-2 text-[#1C0D0A] hover:text-[#962854] hover:bg-[#FAF3EC] rounded-full transition-colors flex items-center justify-center"
+              className="search-toggle-btn p-2 text-[#5A2720] hover:text-[#EB3A7E] hover:bg-[#FCECF0] rounded-full transition-colors flex items-center justify-center"
               aria-label="Search"
               onClick={() => setSearchOpen(true)}
               suppressHydrationWarning
@@ -138,22 +172,24 @@ export default function Navbar() {
             </button>
             <Link
               href="/cart"
-              className="relative p-2 text-[#1C0D0A] hover:text-[#962854] hover:bg-[#FAF3EC] rounded-full transition-colors flex items-center justify-center"
+              className="relative p-2 text-[#5A2720] hover:text-[#EB3A7E] hover:bg-[#FCECF0] rounded-full transition-colors flex items-center justify-center"
               aria-label="Cart"
               title="View Cart"
             >
               <span className="material-symbols-outlined text-2xl">shopping_bag</span>
-              {itemCount > 0 && (
-                <span className="cart-badge-count absolute top-0 right-0 bg-[#962854] text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center">
-                  {itemCount}
-                </span>
-              )}
+              <span
+                className={`cart-badge-count absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1 bg-[#EB3A7E] text-white text-[11px] font-bold rounded-full flex items-center justify-center shadow-sm transition-transform ${
+                  itemCount > 0 ? "scale-105" : "scale-100"
+                }`}
+              >
+                {itemCount}
+              </span>
             </Link>
             <Link
               href="/track-order"
               className={`hidden sm:flex p-2 rounded-full transition-colors items-center justify-center ${isTrackActive
-                  ? "text-[#962854] bg-[#FAF3EC]"
-                  : "text-[#1C0D0A] hover:text-[#962854] hover:bg-[#FAF3EC]"
+                  ? "text-[#EB3A7E] bg-[#FCECF0]"
+                  : "text-[#5A2720] hover:text-[#EB3A7E] hover:bg-[#FCECF0]"
                 }`}
               aria-label="Track My Order"
               title="Track My Order"
@@ -161,7 +197,7 @@ export default function Navbar() {
               <span className="material-symbols-outlined text-2xl">local_shipping</span>
             </Link>
             <button
-              className="mobile-menu-toggle lg:hidden p-2 text-[#1C0D0A] hover:bg-[#FAF3EC] rounded-full transition-colors flex items-center justify-center"
+              className="mobile-menu-toggle lg:hidden p-2 text-[#5A2720] hover:text-[#EB3A7E] hover:bg-[#FCECF0] rounded-full transition-colors flex items-center justify-center"
               aria-label="Open Menu"
               onClick={() => setDrawerOpen(true)}
               suppressHydrationWarning
@@ -172,79 +208,159 @@ export default function Navbar() {
         </div>
       </header>
 
-      {/* Mobile Drawer Backdrop */}
+      {/* Mobile Floating Menu Backdrop */}
       <div
-        className={`fixed inset-0 bg-black/50 backdrop-blur-[2px] z-50 transition-opacity duration-300 ${drawerOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
-          }`}
+        className={`lg:hidden fixed inset-0 bg-[#36130D]/30 backdrop-blur-[2px] z-50 transition-opacity duration-300 ${
+          drawerOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        }`}
         onClick={() => setDrawerOpen(false)}
       />
-      
-      {/* Responsive Mobile Drawer */}
+
+      {/* Floating Mobile Menu Card (Drops down from top) */}
       <aside
-        className={`fixed top-0 right-0 w-[310px] xs:w-80 max-w-[88vw] h-[100dvh] max-h-[100dvh] bg-[#FFF9F5] z-50 shadow-2xl flex flex-col transition-transform duration-300 ease-out ${drawerOpen ? "translate-x-0" : "translate-x-full"
-          }`}
+        className={`lg:hidden fixed top-3.5 right-3 sm:right-5 w-[calc(100vw-24px)] max-w-[300px] max-h-[calc(100dvh-1.75rem)] bg-[#FFF9F6] border border-[#EBC9C4] rounded-2xl z-50 shadow-[0_22px_50px_-10px_rgba(54,19,13,0.28)] flex flex-col overflow-hidden transition-all duration-300 ease-out origin-top-right ${
+          drawerOpen
+            ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
+            : "opacity-0 -translate-y-6 scale-95 pointer-events-none"
+        }`}
       >
-        {/* Drawer Header (Pinned at top) */}
-        <div className="flex-shrink-0 flex items-center justify-between border-b border-[#E6C184]/30 px-5 py-4 bg-[#FFF9F5]">
+        {/* Drawer Header */}
+        <div className="flex-shrink-0 flex items-center justify-between border-b border-[#EBC9C4]/60 px-4 py-3.5 bg-[#FFF9F6]">
           <Link
             href="/"
             onClick={() => setDrawerOpen(false)}
-            className="font-display font-bold text-xl sm:text-2xl text-[#1C0D0A] tracking-[0.02em] block hover:text-[#962854] transition-colors"
+            className="flex items-center gap-1.5 font-display font-semibold text-lg text-[#5A2720] tracking-tight hover:text-[#A71349] transition-colors"
           >
-            Lollipop Cake Shop
+            <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
+              <circle cx="9" cy="15" r="4.5" fill="#A71349" />
+              <circle cx="15" cy="14" r="4" fill="#EB3A7E" />
+              <path d="M9 10.5C10 6 13 4 16 4" stroke="#4D8B31" strokeWidth="2" strokeLinecap="round" fill="none" />
+              <path d="M15 10C14.5 7 14 5.5 16 4" stroke="#4D8B31" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+            </svg>
+            <span>Lollipop Cake Shop</span>
           </Link>
           <button
-            className="p-1.5 text-[#5C524E] hover:text-[#1C0D0A] rounded-full hover:bg-[#FAF3EC] transition-colors cursor-pointer flex items-center justify-center"
+            className="p-1.5 text-[#75534F] hover:text-[#36130D] rounded-full hover:bg-[#FAE6E6] transition-colors cursor-pointer flex items-center justify-center"
             onClick={() => setDrawerOpen(false)}
             aria-label="Close menu"
             suppressHydrationWarning
           >
-            <span className="material-symbols-outlined text-2xl">close</span>
+            <span className="material-symbols-outlined text-xl">close</span>
           </button>
         </div>
 
         {/* Drawer Scrollable Links Container */}
-        <nav aria-label="Mobile Navigation" className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-1 overscroll-contain">
-          {DRAWER_LINKS.map((l) => {
-            const isActive =
-              l.href === "/"
-                ? pathname === "/"
-                : pathname === l.href || pathname?.startsWith(l.href);
-            return (
-              <Link
-                key={l.href}
-                href={l.href}
-                onClick={() => setDrawerOpen(false)}
-                className={`px-3 py-2.5 rounded-xl flex items-center gap-3 font-semibold text-sm transition-colors ${
-                  isActive
-                    ? "bg-[#962854]/10 text-[#962854] font-bold"
-                    : "text-[#1C0D0A] hover:bg-[#FAF3EC] hover:text-[#962854]"
-                }`}
-              >
-                <span
-                  className={`material-symbols-outlined text-xl transition-colors ${
-                    isActive ? "text-[#962854]" : "text-[#5C524E]"
+        <nav aria-label="Mobile Navigation" className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-3 overscroll-contain">
+          {/* Home Link */}
+          <Link
+            href="/"
+            onClick={() => setDrawerOpen(false)}
+            className={`px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm transition-colors ${
+              pathname === "/"
+                ? "bg-[#FCECF0] text-[#A71349] font-semibold"
+                : "text-[#36130D] hover:bg-[#FAE6E6]/60 font-medium"
+            }`}
+          >
+            <span className={`material-symbols-outlined text-lg ${pathname === "/" ? "text-[#A71349]" : "text-[#75534F]"}`}>
+              home
+            </span>
+            <span>Home</span>
+          </Link>
+
+          {/* SHOP Section */}
+          <div>
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#75534F]">
+              Shop
+            </p>
+            <div className="space-y-0.5">
+              {SHOP_LINKS.map((l) => {
+                const isActive = pathname === l.href || pathname?.startsWith(l.href);
+                return (
+                  <Link
+                    key={l.href}
+                    href={l.href}
+                    onClick={() => setDrawerOpen(false)}
+                    className={`px-3 py-2 rounded-xl flex items-center gap-3 text-sm transition-colors ${
+                      isActive
+                        ? "bg-[#FCECF0] text-[#A71349] font-semibold"
+                        : "text-[#36130D] hover:bg-[#FAE6E6]/60 font-medium"
+                    }`}
+                  >
+                    <span className={`material-symbols-outlined text-lg ${isActive ? "text-[#A71349]" : "text-[#75534F]"}`}>
+                      {l.icon}
+                    </span>
+                    <span>{l.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* SPECIAL OCCASIONS Section */}
+          <div>
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#75534F]">
+              Special Occasions
+            </p>
+            <div className="space-y-0.5">
+              {OCCASION_LINKS.map((l) => {
+                const isActive = pathname === l.href || pathname?.startsWith(l.href);
+                return (
+                  <Link
+                    key={l.href}
+                    href={l.href}
+                    onClick={() => setDrawerOpen(false)}
+                    className={`px-3 py-2 rounded-xl flex items-center gap-3 text-sm transition-colors ${
+                      isActive
+                        ? "bg-[#FCECF0] text-[#A71349] font-semibold"
+                        : "text-[#36130D] hover:bg-[#FAE6E6]/60 font-medium"
+                    }`}
+                  >
+                    <span className={`material-symbols-outlined text-lg ${isActive ? "text-[#A71349]" : "text-[#75534F]"}`}>
+                      {l.icon}
+                    </span>
+                    <span>{l.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Divider & Utility Links */}
+          <div className="pt-2 border-t border-[#EBC9C4]/60 space-y-0.5">
+            {UTILITY_LINKS.map((l) => {
+              const isActive = pathname === l.href || pathname?.startsWith(l.href);
+              return (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  onClick={() => setDrawerOpen(false)}
+                  className={`px-3 py-2 rounded-xl flex items-center gap-3 text-sm transition-colors ${
+                    isActive
+                      ? "bg-[#FCECF0] text-[#A71349] font-semibold"
+                      : "text-[#36130D] hover:bg-[#FAE6E6]/60 font-medium"
                   }`}
                 >
-                  {l.icon}
-                </span>
-                <span>{l.label}</span>
-              </Link>
-            );
-          })}
+                  <span className={`material-symbols-outlined text-lg ${isActive ? "text-[#A71349]" : "text-[#75534F]"}`}>
+                    {l.icon}
+                  </span>
+                  <span>{l.label}</span>
+                </Link>
+              );
+            })}
+          </div>
         </nav>
 
-        {/* Drawer Footer (Pinned at bottom with safe-area spacing - View Cart Button) */}
-        <div className="flex-shrink-0 border-t border-[#E6C184]/30 p-4 bg-[#FFF9F5] shadow-[0_-4px_16px_rgba(0,0,0,0.04)] pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {/* Drawer Footer - Berry View Cart Button */}
+        <div className="flex-shrink-0 px-3.5 pb-3.5 pt-2 bg-[#FFF9F6]">
           <Link
             href="/cart"
             onClick={() => setDrawerOpen(false)}
-            className="w-full bg-[#2A082C] text-white py-3.5 px-4 rounded-xl flex items-center justify-center gap-2 font-bold text-sm shadow-md hover:bg-[#962854] active:scale-[0.98] transition-all"
+            className="w-full bg-[#A71349] hover:bg-[#86103B] text-white py-3 px-4 rounded-xl flex items-center justify-center gap-2 font-semibold text-sm shadow-sm active:scale-[0.98] transition-all"
           >
-            <span className="material-symbols-outlined text-xl">shopping_bag</span>
-            <span>View Cart</span>
+            <span className="material-symbols-outlined text-lg">shopping_bag</span>
+            <span>View cart</span>
             {itemCount > 0 && (
-              <span className="ml-1 bg-[#E6C184] text-[#2A082C] text-xs font-extrabold px-2 py-0.5 rounded-full">
+              <span className="ml-1 bg-white/20 text-white text-xs font-bold px-2 py-0.5 rounded-full">
                 {itemCount}
               </span>
             )}

@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyWebhookSignature, createRazorpayRefund, isRazorpayConfigured } from "@/lib/razorpay";
 import { orderStore } from "@/lib/orders";
 import { sendOrderConfirmationEmail } from "@/lib/email";
-import { sendNewOrderNotification } from "@/lib/firebase-notification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -112,15 +111,7 @@ export async function POST(req: NextRequest) {
         });
 
         if (updated) {
-          Promise.allSettled([
-            sendOrderConfirmationEmail(updated),
-            sendNewOrderNotification({
-              id: updated.id,
-              orderNumber: updated.id,
-              customerName: updated.customer?.fullName,
-              totalAmount: updated.total,
-            }),
-          ]).catch(() => {});
+          sendOrderConfirmationEmail(updated).catch(() => {});
         }
 
         console.log(`✅ [Razorpay Webhook] Order #${order.id} confirmed and marked PAID successfully!`);

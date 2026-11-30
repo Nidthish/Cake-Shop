@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/cart/CartProvider";
@@ -40,54 +40,13 @@ export default function CartPage() {
     [hasEggless, has24HourPrep]
   );
 
-  const [selectedDate, setSelectedDate] = useState<string>(minAllowedDate);
-  const [showDateError, setShowDateError] = useState<boolean>(false);
-
-  // Sync selectedDate when minAllowedDate updates
-  useEffect(() => {
-    if (selectedDate < minAllowedDate) {
-      setSelectedDate(minAllowedDate);
-    }
-  }, [minAllowedDate, selectedDate]);
-
   const isMinOrderMet = summary.subtotal >= 300;
   const minOrderDiff = Math.max(0, 300 - summary.subtotal);
-
-  function handleDateChange(newDate: string) {
-    if (newDate < minAllowedDate) {
-      setShowDateError(true);
-      setSelectedDate(minAllowedDate);
-      if (has24HourPrep) {
-        showToast(
-          `Items in your cart require 24 hours advance preparation. Earliest delivery date is ${formatDisplayDate(minAllowedDate)}.`,
-          "error"
-        );
-      } else {
-        showToast(
-          `Earliest delivery date is ${formatDisplayDate(minAllowedDate)}.`,
-          "error"
-        );
-      }
-    } else {
-      setShowDateError(false);
-      setSelectedDate(newDate);
-    }
-  }
 
   function handleProceedToCheckout() {
     if (!isMinOrderMet) {
       showToast(
         `Minimum order amount is ₹300. Please add ₹${minOrderDiff} more of our fresh bakery items to proceed.`,
-        "error"
-      );
-      return;
-    }
-    if (selectedDate < minAllowedDate) {
-      setShowDateError(true);
-      showToast(
-        has24HourPrep
-          ? `Items in your cart require 24 hours advance preparation. Please select ${formatDisplayDate(minAllowedDate)} or later.`
-          : `Please select a valid delivery date (${formatDisplayDate(minAllowedDate)} or later).`,
         "error"
       );
       return;
@@ -285,54 +244,6 @@ export default function CartPage() {
           <h2 className="font-display font-bold text-2xl text-[#1C0D0A] border-b border-[#F1E6DF] pb-4">
             Order Summary
           </h2>
-
-          {/* Preferred Delivery Date Selector */}
-          <div className="space-y-2.5 bg-[#FAF5F0] p-4 rounded-2xl border border-[#E6C184]/40 shadow-xs">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wider text-[#1C0D0A] flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-base text-[#962854]">calendar_month</span>
-                Select Delivery Date
-              </label>
-              {has24HourPrep ? (
-                <span className="text-[10px] font-bold text-[#962854] bg-[#962854]/10 border border-[#962854]/30 px-2 py-0.5 rounded-full">
-                  1 Day Lead
-                </span>
-              ) : (
-                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                  1h Express
-                </span>
-              )}
-            </div>
-            <input
-              type="date"
-              min={minAllowedDate}
-              value={selectedDate}
-              onChange={(e) => handleDateChange(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-[#E6C184]/50 bg-white text-xs font-bold text-[#1C0D0A] focus:outline-none focus:ring-2 focus:ring-[#962854]/30 transition-all"
-            />
-
-            <div className="space-y-1 pt-1">
-              <p className="text-[11px] text-[#962854] font-semibold flex items-center gap-1">
-                <span>Earliest delivery: {formatDisplayDate(minAllowedDate)}</span>
-              </p>
-              <p className="text-[10.5px] text-[#5C524E]">
-                {has24HourPrep
-                  ? "• 1st Birthday, Wedding, and Eggless cakes require 1 day advance preparation."
-                  : "• Freshly baked to order. Available delivery slots: 12:00 PM to 09:00 PM."}
-              </p>
-            </div>
-
-            {showDateError && (
-              <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-xl text-red-800 text-[11px] font-semibold space-y-1">
-                <p className="font-bold">Date Selected is Unavailable</p>
-                <p className="text-red-700 font-normal">
-                  {has24HourPrep
-                    ? `Items in your cart require 24 hours advance preparation. Please select ${formatDisplayDate(minAllowedDate)} or later.`
-                    : `Please select ${formatDisplayDate(minAllowedDate)} or later.`}
-                </p>
-              </div>
-            )}
-          </div>
 
           {/* Minimum Order Value Alert */}
           {!isMinOrderMet && (

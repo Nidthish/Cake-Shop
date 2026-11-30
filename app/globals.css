@@ -12,8 +12,8 @@
 /* Lollipop Luxury Patisserie - Custom Design System & Responsive Typography */
 
 :root {
-  --font-heading: var(--font-cormorant), 'Cormorant Garamond', Georgia, serif;
-  --font-body: var(--font-manrope), 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-poppins), 'Poppins', system-ui, -apple-system, sans-serif;
+  --font-body: var(--font-poppins), 'Poppins', system-ui, -apple-system, sans-serif;
 }
 
 html {
@@ -33,7 +33,7 @@ body {
 @layer base {
   body {
     font-family: var(--font-body);
-    color: #1C0D0A;
+    color: #5A2720;
     background-color: #FFF9F5;
     line-height: 1.6;
     font-size: 15px;
@@ -53,8 +53,8 @@ body {
   .font-display,
   .font-heading {
     font-family: var(--font-heading);
-    color: #1C0D0A;
-    font-weight: 700;
+    color: #5A2720;
+    font-weight: 600;
     letter-spacing: -0.015em;
   }
 
@@ -319,7 +319,7 @@ html.slide-panel-open #floating-actions-dock,
 
 /* Tooltip Badge for WhatsApp */
 .whatsapp-tooltip {
-  background: #1C0D0A;
+  background: #5A2720;
   color: #FFF9F5;
   padding: 0.55rem 1rem;
   border-radius: 9999px;
@@ -374,7 +374,7 @@ html.slide-panel-open #floating-actions-dock,
 }
 
 .cart-tooltip {
-  background: #1C0D0A;
+  background: #5A2720;
   color: #FFF9F5;
   padding: 0.55rem 1rem;
   border-radius: 9999px;
@@ -603,11 +603,11 @@ html.slide-panel-open #floating-actions-dock,
 /* Compact Luxury Product Cards with High Readability & 3D Depth */
 .product-card {
   background: #FFFFFF;
-  border: 1px solid #E8DBD2;
-  border-radius: 6px;
+  border: 1px solid #EBC9C4;
+  border-radius: 10px;
   overflow: hidden;
-  transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.25), box-shadow 0.35s ease, border-color 0.35s ease;
-  box-shadow: 0 4px 14px -3px rgba(35, 17, 13, 0.05), 0 2px 6px rgba(0, 0, 0, 0.02);
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+  box-shadow: 0 2px 10px rgba(54, 19, 13, 0.04);
   will-change: transform, box-shadow;
   position: relative;
   z-index: 2;
@@ -615,9 +615,9 @@ html.slide-panel-open #floating-actions-dock,
 }
 
 .product-card:hover {
-  transform: translateY(-5px) scale(1.01);
-  box-shadow: 0 16px 36px -10px rgba(150, 40, 84, 0.18), 0 6px 16px rgba(230, 193, 132, 0.22);
-  border-color: rgba(150, 40, 84, 0.45);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px -6px rgba(167, 19, 73, 0.14);
+  border-color: #A71349;
 }
 
 .product-card .img-container {
@@ -640,7 +640,7 @@ html.slide-panel-open #floating-actions-dock,
   font-size: 1.15rem !important;
   line-height: 1.35 !important;
   font-weight: 600 !important;
-  color: #1C0D0A !important;
+  color: #5A2720 !important;
 }
 
 .product-card-desc {
@@ -655,7 +655,7 @@ html.slide-panel-open #floating-actions-dock,
   font-family: var(--font-body) !important;
   font-size: 1.2rem !important;
   font-weight: 600 !important;
-  color: #1C0D0A !important;
+  color: #5A2720 !important;
 }
 
 .product-card-btn {
@@ -916,7 +916,7 @@ input[type="submit"] {
   font-family: var(--font-heading);
   font-weight: 700;
   line-height: 1.25;
-  color: #1C0D0A;
+  color: #5A2720;
   word-break: break-word;
   overflow-wrap: break-word;
 }
@@ -945,15 +945,15 @@ input[type="submit"] {
 .cake-card,
 .product-card {
   background: #FFFFFF;
-  border: 1px solid #E8DBD2;
-  border-radius: 6px;
-  padding: 0.65rem;
+  border: 1px solid #EBC9C4;
+  border-radius: 10px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   height: 100%;
-  transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.25), box-shadow 0.35s ease, border-color 0.35s ease;
-  box-shadow: 0 4px 14px -3px rgba(35, 17, 13, 0.05);
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+  box-shadow: 0 2px 10px rgba(54, 19, 13, 0.04);
   position: relative;
   z-index: 2;
   will-change: transform, box-shadow;
@@ -962,23 +962,23 @@ input[type="submit"] {
 
 .cake-card:hover,
 .product-card:hover {
-  transform: translateY(-5px) scale(1.01);
-  box-shadow: 0 16px 36px -10px rgba(150, 40, 84, 0.18), 0 6px 16px -4px rgba(230, 193, 132, 0.22);
-  border-color: rgba(150, 40, 84, 0.45);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px -6px rgba(167, 19, 73, 0.14);
+  border-color: #A71349;
 }
 
-/* Card Image Container - Perfect Square Aspect Ratio & Framing */
+/* Card Image Container - ShopCakes Aspect Ratio & Framing */
 .cake-card .card-img,
 .product-card .img-container,
 .product-card .aspect-square {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 1.04 / 1;
   width: 100%;
   height: auto;
-  border-radius: 4px;
-  background: #FAF5F0;
-  border: 1px solid rgba(230, 193, 132, 0.35);
+  border-radius: 7px;
+  background: #FFF9F6;
+  border: none;
   transition: border-color 0.3s ease;
 }
 
@@ -1017,8 +1017,8 @@ input[type="submit"] {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
-  border-radius: 3px;
+  object-position: center 35%;
+  border-radius: 7px;
   transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1);
 }
 
@@ -1032,10 +1032,10 @@ input[type="submit"] {
 .cake-card h3,
 .product-card-title {
   font-family: var(--font-body) !important;
-  font-size: clamp(0.85rem, 1.2vw, 1.05rem) !important;
-  font-weight: 700 !important;
+  font-size: clamp(0.8rem, 1.05vw, 0.94rem) !important;
+  font-weight: 500 !important;
   line-height: 1.35 !important;
-  color: #1C0D0A !important;
+  color: #5A2720 !important;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -1069,7 +1069,7 @@ input[type="submit"] {
   border-radius: 0.65rem;
   border: 1.5px solid #D8C3B3;
   background: #FFFFFF;
-  color: #1C0D0A;
+  color: #5A2720;
   transition: all 0.2s ease;
   cursor: pointer;
 }
@@ -1091,7 +1091,7 @@ input[type="submit"] {
   border-radius: 0.75rem;
   border: 1.5px solid #D8C3B3;
   background: #FFFFFF;
-  color: #1C0D0A;
+  color: #5A2720;
   text-align: center;
   transition: all 0.2s ease;
   cursor: pointer;
@@ -1919,6 +1919,157 @@ header.header-scrolled {
 /* Touch momentum scroll */
 .scroll-touch {
   -webkit-overflow-scrolling: touch;
+}
+
+/* 3D Celebration Card Lean-Back + Cake Pop-Out Hover / Touch-Hold Effect */
+.celebration-3d-wrap {
+  perspective: 900px;
+  transform-style: preserve-3d;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.celebration-3d-card {
+  transform-style: preserve-3d;
+  transform-origin: center bottom;
+  transition:
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s ease;
+  will-change: transform;
+}
+
+.celebration-3d-content {
+  transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.celebration-3d-cake {
+  transform-style: preserve-3d;
+  transition:
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.45s ease;
+  will-change: transform;
+}
+
+.celebration-3d-shadow {
+  transition:
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.45s ease;
+}
+
+/* Mobile / Touch hold (:active) — returns to normal on finger release */
+.celebration-3d-wrap:active {
+  z-index: 30;
+}
+
+.celebration-3d-wrap:active .celebration-3d-card {
+  transform: rotateX(42deg) translateY(14px) scale(0.93);
+  box-shadow: 0 18px 32px -12px rgba(150, 40, 84, 0.16);
+  border-color: rgba(150, 40, 84, 0.4);
+}
+
+.celebration-3d-wrap:active .celebration-3d-content {
+  opacity: 1;
+}
+
+.celebration-3d-wrap:active .celebration-3d-cake {
+  transform: translate3d(-10px, -28px, 110px) scale(1.13);
+  filter: drop-shadow(0 14px 18px rgba(120, 40, 60, 0.16));
+}
+
+.celebration-3d-wrap:active .celebration-3d-shadow {
+  transform: scale(0.75);
+  opacity: 0.45;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .celebration-3d-wrap:hover {
+    z-index: 30;
+  }
+
+  .celebration-3d-wrap:hover .celebration-3d-card {
+    transform: rotateX(42deg) translateY(14px) scale(0.93);
+    box-shadow: 0 18px 32px -12px rgba(150, 40, 84, 0.16);
+    border-color: rgba(150, 40, 84, 0.4);
+  }
+
+  .celebration-3d-wrap:hover .celebration-3d-content {
+    opacity: 1;
+  }
+
+  .celebration-3d-wrap:hover .celebration-3d-cake {
+    transform: translate3d(-10px, -28px, 110px) scale(1.13);
+    filter: drop-shadow(0 14px 18px rgba(120, 40, 60, 0.16));
+  }
+
+  .celebration-3d-wrap:hover .celebration-3d-shadow {
+    transform: scale(0.75);
+    opacity: 0.45;
+  }
+}
+
+/* Hero & Header Floating Animations */
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-8px) rotate(4deg); }
+}
+
+@keyframes floatMed {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-10px) rotate(-5deg); }
+}
+
+@keyframes floatFast {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-6px) scale(1.08); }
+}
+
+@keyframes cherryBob {
+  0%, 100% { transform: translateY(0px) rotate(-4deg); }
+  50% { transform: translateY(-3px) rotate(6deg); }
+}
+
+@keyframes logoGentleSway {
+  0%, 100% { transform: translateX(-2.5px) rotate(-1.6deg); }
+  50% { transform: translateX(2.5px) rotate(1.6deg); }
+}
+
+.animate-float-slow { animation: floatSlow 5.2s ease-in-out infinite; }
+.animate-float-med { animation: floatMed 4.3s ease-in-out infinite; }
+.animate-float-fast { animation: floatFast 3.6s ease-in-out infinite; }
+.animate-cherry-bob { animation: cherryBob 2.8s ease-in-out infinite; }
+.animate-logo-sway { animation: logoGentleSway 4.2s ease-in-out infinite; }
+
+@keyframes gentleStarFall {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--star-opacity, 0.6);
+  }
+  90% {
+    opacity: var(--star-opacity, 0.6);
+  }
+  100% {
+    transform: translate3d(var(--star-drift, 18px), 108vh, 0) rotate(180deg);
+    opacity: 0;
+  }
+}
+
+.falling-star-item {
+  position: absolute;
+  top: -6vh;
+  animation-name: gentleStarFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .falling-star-item {
+    display: none;
+  }
 }
 
 

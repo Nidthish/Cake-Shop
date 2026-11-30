@@ -18,12 +18,12 @@ export default function ScrollReveal({
   children,
   direction = "up",
   delay = 0,
-  duration = 800,
-  distance = 50,
+  duration = 380,
+  distance = 24,
   className = "",
   style = {},
-  threshold = 0.1,
-  once = false,
+  threshold = 0.08,
+  once = true,
 }: ScrollRevealProps) {
   const [isVisible, setIsVisible] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -77,7 +77,7 @@ export default function ScrollReveal({
         ...style,
         transform: getTransform(),
         opacity: isVisible ? 1 : 0,
-        transition: `transform ${duration}ms cubic-bezier(0.16, 1, 0.3, 1), opacity ${duration}ms cubic-bezier(0.16, 1, 0.3, 1)`,
+        transition: `transform ${duration}ms cubic-bezier(0.2, 0, 0, 1), opacity ${duration}ms cubic-bezier(0.2, 0, 0, 1)`,
         transitionDelay: `${delay}ms`,
         willChange: "transform, opacity",
       }}

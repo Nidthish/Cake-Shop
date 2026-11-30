@@ -9,11 +9,11 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["var(--font-manrope)", "Manrope", "system-ui", "-apple-system", "sans-serif"],
-        serif: ["var(--font-cormorant)", "Cormorant Garamond", "Georgia", "serif"],
-        display: ["var(--font-cormorant)", "Cormorant Garamond", "Georgia", "serif"],
-        heading: ["var(--font-cormorant)", "Cormorant Garamond", "Georgia", "serif"],
-        body: ["var(--font-manrope)", "Manrope", "system-ui", "sans-serif"],
+        sans: ["var(--font-poppins)", "Poppins", "system-ui", "-apple-system", "sans-serif"],
+        serif: ["var(--font-poppins)", "Poppins", "Georgia", "serif"],
+        display: ["var(--font-poppins)", "Poppins", "system-ui", "-apple-system", "sans-serif"],
+        heading: ["var(--font-poppins)", "Poppins", "system-ui", "-apple-system", "sans-serif"],
+        body: ["var(--font-poppins)", "Poppins", "system-ui", "-apple-system", "sans-serif"],
       },
     },
   },

@@ -3,93 +3,24 @@
 /* eslint-disable @next/next/no-img-element */
 
 import Link from "next/link";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
 import type { Product } from "@/types";
-import { getCardPrice } from "@/lib/products";
-import { useCart } from "@/components/cart/CartProvider";
+import { getMinimumPrice } from "@/lib/products";
 import { getProductCardImage, getDummyFallbackImage } from "@/lib/dummy-images";
-import { getItemPreparationDetails } from "@/lib/preparation-time";
 
 export default function ProductCard({ product }: { product: Product }) {
-  const router = useRouter();
-  const { addItem } = useCart();
-  const [addedToast, setAddedToast] = useState(false);
-
   const cardImage = getProductCardImage(product);
-
-  const halfKgVariant =
-    product.variants?.find(
-      (v) =>
-        v.weight.toLowerCase().includes("0.5") ||
-        v.weight.toLowerCase().includes("500") ||
-        v.weight.toLowerCase().includes("1/2") ||
-        v.weight.toLowerCase().includes("half")
-    ) || product.variants?.[0];
-
-  const price = halfKgVariant?.price || getCardPrice(product);
-  const weight = halfKgVariant?.weight || "0.5kg";
-
-  function handleCardClick(e: React.MouseEvent) {
-    const target = e.target as HTMLElement;
-    if (target.closest("button") || target.closest("select") || target.closest("input")) {
-      return;
-    }
-    router.push(`/products/${product.id}`);
-  }
-
-  function handleAddToCart(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (typeof window !== "undefined") {
-      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      window.dispatchEvent(
-        new CustomEvent("lollipop:fly-to-cart", {
-          detail: {
-            x: rect.left + rect.width / 2,
-            y: rect.top + rect.height / 2,
-            image: cardImage,
-          },
-        })
-      );
-    }
-
-    const cardOffer = halfKgVariant?.offer || product.badge;
-    const prep = getItemPreparationDetails({
-      category: product.category,
-      eggPreference: "egg",
-      isEggless: false,
-      name: product.name,
-      productId: product.id,
-    });
-
-    addItem({
-      id: product.id,
-      name: product.name,
-      image: cardImage,
-      weight: weight,
-      price: price,
-      originalPrice: halfKgVariant?.originalPrice,
-      offer: cardOffer || undefined,
-      quantity: 1,
-      eggPreference: "egg",
-      category: product.category,
-      prepTime: prep.prepTime,
-    });
-    setAddedToast(true);
-    setTimeout(() => setAddedToast(false), 1800);
-  }
+  const minPrice = getMinimumPrice(product);
+  const minVariant =
+    product.variants?.find((v) => v.price === minPrice) || product.variants?.[0];
+  const minWeight = minVariant?.weight || "0.5 kg";
 
   return (
-    <div
-      onClick={handleCardClick}
-      className="product-card group relative bg-white border border-[#E8DBD2] rounded-[6px] p-2.5 sm:p-3 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between h-full cursor-pointer"
+    <Link
+      href={`/products/${product.id}`}
+      className="product-card group bg-white border border-[#EBC9C4] hover:border-[#A71349] rounded-[10px] p-1 sm:p-[6px] shadow-[0_2px_10px_rgba(54,19,13,0.05)] flex flex-col h-full cursor-pointer transition-all duration-300"
+      data-id={product.id}
     >
-      <Link
-        href={`/products/${product.id}`}
-        className="block relative aspect-square overflow-hidden bg-[#FAF5F0] rounded-[4px] border border-[#E6C184]/30 p-2 group-hover:border-[#962854]/40 transition-colors"
-      >
+      <div className="relative aspect-[1.04/1] w-full overflow-hidden rounded-[7px] bg-[#FFF9F6]">
         <img
           src={cardImage}
           alt={product.name}
@@ -97,7 +28,7 @@ export default function ProductCard({ product }: { product: Product }) {
           height={1024}
           decoding="async"
           draggable={false}
-          className="w-full h-full object-cover rounded-[3px] group-hover:scale-105 transition-transform duration-500 select-none pointer-events-none"
+          className="w-full h-full object-cover object-[center_35%] rounded-[7px] group-hover:scale-105 transition-transform duration-500 select-none pointer-events-none"
           loading="lazy"
           onError={(e) => {
             const fallback = getDummyFallbackImage(product);
@@ -106,74 +37,31 @@ export default function ProductCard({ product }: { product: Product }) {
             }
           }}
         />
+      </div>
 
-        {product.badge && (
-          <div className="absolute top-2 left-2 z-10 pointer-events-none">
-            <span className="bg-[#962854] text-white text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md shadow-xs font-sans">
-              {product.badge}
-            </span>
-          </div>
-        )}
-      </Link>
+      <div className="flex-1 px-1.5 sm:px-2 pt-2 sm:pt-3 pb-1.5 sm:pb-2 flex flex-col text-left">
+        <h3
+          className="font-sans text-[13.5px] sm:text-[18px] lg:text-[20px] font-bold text-[#7A4232] group-hover:text-[#A71349] transition-colors leading-snug line-clamp-2 sm:line-clamp-1 mb-2 sm:mb-3"
+          title={product.name}
+        >
+          {product.name}
+        </h3>
 
-      <div className="pt-2.5 px-1 flex flex-col flex-grow justify-between">
-        <div>
-          {/* SubCategory Tag */}
-          <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1">
-            <span className="text-[10px] font-bold text-[#962854] bg-[#FAF0F2] px-2 py-0.5 rounded-full font-sans">
-              {product.subCategory || product.categoryName}
-            </span>
-          </div>
-
-          <Link href={`/products/${product.id}`}>
-            <h3
-              className="font-sans text-sm sm:text-base font-bold text-[#1C0D0A] group-hover:text-[#962854] transition-colors leading-snug line-clamp-2 mb-1 text-left"
-              title={product.name}
-            >
-              {product.name}
-            </h3>
-          </Link>
-          <p className="font-sans text-xs text-[#5C524E] line-clamp-2 mb-2.5 leading-relaxed font-normal text-left">
-            {product.description}
-          </p>
-        </div>
-
-        <div className="pt-2.5 border-t border-[#F1E6DF] flex items-center justify-between mt-auto gap-1 font-sans">
-          <div className="flex items-baseline gap-1">
-            <span className="text-base sm:text-lg font-extrabold text-[#962854] font-sans">
-              ₹{price}
+        <div className="mt-auto flex items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <strong className="price-display text-[14px] sm:text-lg lg:text-[20px] font-bold text-[#A71349] font-sans shrink-0">
+              ₹{minPrice.toLocaleString("en-IN")}
+            </strong>
+            <span className="border-l border-[#EBC9C4] pl-1.5 sm:pl-2 text-[10.5px] sm:text-[13px] text-[#745953] font-medium truncate">
+              {minWeight}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Link
-              href={`/products/${product.id}`}
-              className="text-xs font-semibold text-[#5C524E] hover:text-[#962854] flex items-center gap-0.5 transition-colors group/link font-sans"
-            >
-              View Details{" "}
-              <span className="material-symbols-outlined text-xs transition-transform group-hover/link:translate-x-0.5">
-                arrow_forward
-              </span>
-            </Link>
-            <button
-              onClick={handleAddToCart}
-              className={`add-to-cart-btn ${
-                addedToast ? "bg-[#2A082C]" : "bg-[#962854] hover:bg-[#2A082C]"
-              } text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg transition-all duration-200 flex items-center justify-center gap-1 shadow-xs hover:shadow-sm hover:scale-105 active:scale-95 font-sans`}
-            >
-              {addedToast ? (
-                <>
-                  <span className="material-symbols-outlined text-xs">check</span> Added
-                </>
-              ) : (
-                <>
-                  <span className="material-symbols-outlined text-xs">shopping_bag</span> Add
-                </>
-              )}
-            </button>
-          </div>
+          <span className="bg-[#A71349] group-hover:bg-[#86103B] text-white text-[10px] sm:text-xs font-semibold px-2 py-1.5 sm:px-3.5 sm:py-2 rounded-[6px] sm:rounded-[8px] transition-colors shrink-0 whitespace-nowrap">
+            Choose size
+          </span>
         </div>
       </div>
-    </div>
+    </Link>
   );
 }

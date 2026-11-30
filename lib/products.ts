@@ -479,6 +479,16 @@ export function getCardPrice(p: Product): number {
   return p.price ?? p.minPrice ?? p.variants?.[0]?.price ?? 0;
 }
 
+export function getMinimumPrice(p: Product): number {
+  const variantPrices = (p.variants || [])
+    .map((v) => v.price)
+    .filter((price): price is number => typeof price === "number" && price > 0);
+  if (variantPrices.length > 0) {
+    return Math.min(...variantPrices);
+  }
+  return p.minPrice ?? p.price ?? 0;
+}
+
 export function getCardOriginalPrice(p: Product): number {
   return p.originalPrice ?? p.variants?.[0]?.originalPrice ?? getCardPrice(p);
 }

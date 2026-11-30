@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { getDbProducts, getProductsByCategory } from "@/lib/products";
-import CategoryHero from "@/components/products/CategoryHero";
 import CategoryPageClient from "@/components/products/CategoryPageClient";
 import { SITE_URL } from "@/lib/site";
 
@@ -44,14 +43,11 @@ export default async function Page() {
   const products = getProductsByCategory("wedding-cakes", allProducts);
 
   return (
-    <>
-      <CategoryHero eyebrow="" title="Wedding Cake Masterpieces" description="Elegant, multi-tier wedding cake masterpieces crafted for your most important day." />
-      <CategoryPageClient
-        products={products}
-        pills={WEDDING_PILLS}
-        allLabel="All Wedding Cakes"
-        searchPlaceholder="Search 2-Tier, Fresh Florals, Luxury Floating Tier, Romance..."
-      />
-    </>
+    <CategoryPageClient
+      products={products}
+      pills={WEDDING_PILLS}
+      allLabel="All Wedding Cakes"
+      searchPlaceholder="Search 2-Tier, Fresh Florals, Luxury Floating Tier, Romance..."
+    />
   );
 }

@@ -42,24 +42,11 @@ export default async function Page() {
   const products = getProductsByCategory("bento-cake", allProducts);
 
   return (
-    <>
-      <section className="bg-gradient-to-r from-[#FFF9F5] via-[#FAF3EC] to-[#FAF0F2] py-10 sm:py-14 border-b border-[#E6C184]/20 text-center relative z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 max-w-2xl">
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-[#1C0D0A] mt-1 leading-tight tracking-tight">
-            Korean Cute Bento Cakes
-          </h1>
-          <p className="text-base sm:text-lg text-[#4A3E39] mt-3 leading-relaxed font-sans font-normal">
-            Adorable 300g mini lunchbox cakes in pastel aesthetic styles with custom text piping.
-          </p>
-        </div>
-      </section>
-
-      <CategoryPageClient
-        products={products}
-        pills={BENTO_PILLS}
-        allLabel="All Bento Cakes"
+    <CategoryPageClient
+      products={products}
+      pills={BENTO_PILLS}
+      allLabel="All Bento Cakes"
         searchPlaceholder="Search Chocolate, Nutella, Biscoff, Hearts, Pastel..."
       />
-    </>
   );
 }

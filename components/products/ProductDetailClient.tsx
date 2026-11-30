@@ -1,12 +1,15 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element */
+
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Product } from "@/types";
 import { useCart } from "@/components/cart/CartProvider";
 import { useToast } from "@/components/common/ToastProvider";
 import ProductCard from "@/components/products/ProductCard";
-
+import { HeroBackgroundLayers } from "@/components/home/HeroDecorations";
 import { is1kgFreeOfferVariant, sortVariantsAscending } from "@/lib/products";
 import { getDummyFallbackImage, getProductCardImage } from "@/lib/dummy-images";
 import { getItemPreparationDetails } from "@/lib/preparation-time";
@@ -26,7 +29,7 @@ export default function ProductDetailClient({
 
   const rawVariants = product.variants?.length
     ? product.variants
-    : [{ weight: "Regular", price: product.price ?? product.minPrice ?? 0 }];
+    : [{ weight: "0.5 kg", price: product.price ?? product.minPrice ?? 0 }];
   const variants = sortVariantsAscending(rawVariants);
 
   const [variantIdx, setVariantIdx] = useState(() => {
@@ -39,34 +42,34 @@ export default function ProductDetailClient({
     );
     return halfKgIdx !== -1 ? halfKgIdx : 0;
   });
-  const isCakeCategory = ["cakes", "bento-cake", "wedding-cakes", "first-birthday", "custom-cake"].includes(product.category);
-  const isBento = product.category === "bento-cake";
-  // Bento cakes are always egg by default; show egg preference only if egglessAvailable is explicitly true.
-  // Other cakes show egg preference unless egglessAvailable is explicitly set to false.
-  const showEggPreference = isCakeCategory && (isBento ? product.egglessAvailable === true : product.egglessAvailable !== false);
 
-  // Default to product.isEggless preference if set for cakes, otherwise default to with egg (false)
+  const isCakeCategory = ["cakes", "bento-cake", "wedding-cakes", "first-birthday", "custom-cake"].includes(
+    product.category
+  );
+  const isBento = product.category === "bento-cake";
+  const showEggPreference =
+    isCakeCategory && (isBento ? product.egglessAvailable === true : product.egglessAvailable !== false);
+
   const [eggless, setEggless] = useState<boolean>(() => {
     if (!showEggPreference) return false;
     return product.isEggless !== undefined ? product.isEggless : false;
   });
-  const [cakeMessage, setCakeMessage] = useState("");
   const [quantity, setQuantity] = useState(1);
-  const [tab, setTab] = useState<"description" | "ingredients">("description");
+  const [showDeliveryInfo, setShowDeliveryInfo] = useState(false);
 
   const variant = variants[variantIdx];
   const price = variant.price;
   const originalPrice = variant.originalPrice;
   const hasDiscount = Boolean(originalPrice && originalPrice > price);
   const isKgOffer = is1kgFreeOfferVariant(variant);
-  const isStep2Variant = variant.weight.toLowerCase().includes("step 2") || (variant.offer || "").toLowerCase().includes("step 2");
+  const isStep2Variant =
+    variant.weight.toLowerCase().includes("step 2") || (variant.offer || "").toLowerCase().includes("step 2");
   const isHasOffer = Boolean(variant.offer || isKgOffer || isStep2Variant);
-  const displayOffer = variant.offer || (isStep2Variant ? "Step 2 Offer" : (isKgOffer ? "1kg + 1/2kg Free" : undefined));
+  const displayOffer =
+    variant.offer || (isStep2Variant ? "Step 2 Offer" : isKgOffer ? "1kg + 1/2kg Free" : undefined);
   const isOfferAvailableForEggless = Boolean(variant.isEggless);
   const isOfferActiveForCurrentPref = !eggless || isOfferAvailableForEggless;
-  const itemOffer = isOfferActiveForCurrentPref
-    ? (displayOffer || product.badge || undefined)
-    : undefined;
+  const itemOffer = isOfferActiveForCurrentPref ? displayOffer || product.badge || undefined : undefined;
 
   const currentEggPref = showEggPreference ? (eggless ? "eggless" : "egg") : "egg";
 
@@ -80,7 +83,20 @@ export default function ProductDetailClient({
     });
   }, [product.category, currentEggPref, eggless, product.name, product.id]);
 
-  const rating = useMemo(() => Math.round(product.rating * 10) / 10, [product.rating]);
+  const categoryHref =
+    product.category === "dry-cakes"
+      ? "/dry-cakes"
+      : product.category === "snacks"
+      ? "/snacks"
+      : product.category === "bento-cake"
+      ? "/bento-cake"
+      : product.category === "wedding-cakes"
+      ? "/wedding-cakes"
+      : product.category === "first-birthday"
+      ? "/first-birthday"
+      : product.category === "custom-cake"
+      ? "/custom-cake"
+      : "/cakes";
 
   function handleAddToCart(e?: React.MouseEvent) {
     if (typeof window !== "undefined") {
@@ -110,17 +126,15 @@ export default function ProductDetailClient({
       price,
       originalPrice,
       offer: itemOffer,
-      cakeMessage: isCakeCategory ? (cakeMessage.trim() || undefined) : undefined,
       quantity,
       eggPreference: currentEggPref,
       category: product.category,
       prepTime: prepDetails.prepTime,
     });
-    showToast(`${product.name} added to cart`, "success");
+    showToast(`${product.name} added to bag`, "success");
   }
 
   function handleBuyNow() {
-    // Instant Buy Now: Add directly to cart with NO fly-to-cart animation
     addItem({
       id: `${product.id}${showEggPreference && eggless ? "-eggless" : ""}`,
       name: product.name,
@@ -129,7 +143,6 @@ export default function ProductDetailClient({
       price,
       originalPrice,
       offer: itemOffer,
-      cakeMessage: isCakeCategory ? (cakeMessage.trim() || undefined) : undefined,
       quantity,
       eggPreference: currentEggPref,
       category: product.category,
@@ -139,269 +152,217 @@ export default function ProductDetailClient({
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-14">
-        {/* Gallery / Image Column - Sticky on desktop so it stays in view alongside product details & description */}
-        <div className="w-full">
-          <div className="lg:sticky lg:top-10 transition-all">
-            <div className="bg-white border-2 border-[#D8C7B8] p-2.5 sm:p-3 shadow-[0_4px_24px_-4px_rgba(28,13,10,0.06)] relative group">
-              <div className="relative aspect-square overflow-hidden bg-[#FAF5F0] border border-[#E5DACF]">
-                <img
-                  src={displayImage}
-                  alt={product.name}
-                  width={1024}
-                  height={1024}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  onError={(e) => {
-                    const fallback = getDummyFallbackImage(product);
-                    if ((e.target as HTMLImageElement).src !== fallback) {
-                      (e.target as HTMLImageElement).src = fallback;
-                    }
-                  }}
-                />
-              </div>
+    <div className="relative bg-[#FFF9F6] w-full flex-grow font-sans -mt-[76px] sm:-mt-[82px] pt-[76px] sm:pt-[82px]">
+      <HeroBackgroundLayers subtle />
+      <div className="relative z-10 max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+        {/* Breadcrumb */}
+        <nav aria-label="Breadcrumb" className="text-xs sm:text-sm mb-5 flex items-center gap-1.5">
+          <Link
+            href={categoryHref}
+            className="text-[#A71349] underline underline-offset-4 hover:text-[#86103B] transition-colors font-medium"
+          >
+            {product.categoryName || "Cakes"}
+          </Link>
+          <span className="text-[#75534F]">/</span>
+          <span className="text-[#7A4232] font-medium truncate">{product.name}</span>
+        </nav>
+
+        {/* Main 2-Column Product Showcase */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
+          {/* Left: Product Image */}
+          <div className="w-full">
+            <div className="relative aspect-square w-full rounded-[16px] overflow-hidden bg-[#F5EDE8] border border-[#EBC9C4]/60">
+              <img
+                src={displayImage}
+                alt={product.name}
+                width={1024}
+                height={1024}
+                className="w-full h-full object-cover object-[center_35%]"
+                onError={(e) => {
+                  const fallback = getDummyFallbackImage(product);
+                  if ((e.target as HTMLImageElement).src !== fallback) {
+                    (e.target as HTMLImageElement).src = fallback;
+                  }
+                }}
+              />
             </div>
           </div>
-        </div>
 
-        {/* Purchase panel */}
-        <div className="flex flex-col">
-          {product.badge && (
-            <span className="self-start bg-[#962854] text-white text-[10px] font-bold uppercase tracking-wide px-3 py-1 rounded-full mb-3">
-              {product.badge}
-            </span>
-          )}
-          <h1 className="font-display font-bold text-3xl sm:text-4xl text-[#1C0D0A] leading-tight mb-2">
-            {product.name}
-          </h1>
+          {/* Right: Purchase Panel */}
+          <div className="flex flex-col">
+            <h1 className="font-display font-semibold text-3xl sm:text-[38px] text-[#7A4232] leading-tight mb-2">
+              {product.name}
+            </h1>
 
-          <p className="text-[#5C524E] text-sm leading-relaxed mb-6">{product.description}</p>
+            <p className="text-[#75534F] text-sm leading-relaxed mb-5">
+              {product.description}
+            </p>
 
-          <div className="flex flex-wrap items-center gap-3 mb-6">
-            <span className="font-display font-bold text-3xl text-[#1C0D0A]">₹{price}</span>
-            {hasDiscount && <span className="text-base text-[#9C8B84] line-through">₹{originalPrice}</span>}
-            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#FAF3EC] text-[#962854] border border-[#E6C184]/60">
-              {variant.weight}
-            </span>
-            {!eggless && isHasOffer && (
-              <span className="bg-[#FAF0F2] text-[#962854] border border-[#962854]/30 text-xs font-bold px-3.5 py-1.5 rounded-full shadow-xs">
-                {displayOffer} {!isOfferAvailableForEggless ? "(With Egg Only)" : ""}
+            {/* Price + Soft Pink Pill */}
+            <div className="flex flex-wrap items-center gap-3 mb-6">
+              <span className="font-sans font-semibold text-2xl sm:text-[26px] text-[#7A4232]">
+                ₹{price.toLocaleString("en-IN")}
               </span>
-            )}
-            {eggless && isHasOffer && (
-              isOfferAvailableForEggless ? (
-                <span className="bg-[#FAF0F2] text-[#962854] border border-[#962854]/30 text-xs font-bold px-3.5 py-1.5 rounded-full shadow-xs">
-                  {displayOffer} (Eggless Offer)
+              {hasDiscount && (
+                <span className="text-base text-[#9C8B84] line-through">
+                  ₹{originalPrice?.toLocaleString("en-IN")}
                 </span>
-              ) : (
-                <span className="bg-[#FAF3EC] text-[#962854] border border-[#962854]/30 text-xs font-semibold px-3.5 py-1.5 rounded-full shadow-2xs">
-                  Special Offers for this size are valid for With Egg only
+              )}
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#FFD6E6] text-[#A71349]">
+                for {variant.weight}
+              </span>
+              {!eggless && isHasOffer && (
+                <span className="bg-[#FFF0F5] text-[#A71349] border border-[#A71349]/30 text-xs font-semibold px-3 py-1 rounded-full">
+                  {displayOffer} {!isOfferAvailableForEggless ? "(With Egg Only)" : ""}
                 </span>
-              )
-            )}
-          </div>
+              )}
+            </div>
 
-          {/* Weight / variant selector or single weight quantity display */}
-          {variants.length > 1 ? (
+            {/* Choose Weight */}
             <div className="mb-5">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#5C524E] mb-2">Select Weight</p>
-              <div className="flex flex-wrap gap-2">
+              <p className="text-xs font-semibold text-[#7A4232] mb-2">Choose weight</p>
+              <div className="flex flex-wrap gap-2.5">
                 {variants.map((v, idx) => {
-                  const hasVOffer = (!eggless || Boolean(v.isEggless)) && (v.offer || is1kgFreeOfferVariant(v));
+                  const isSelected = idx === variantIdx;
                   return (
                     <button
                       key={v.weight}
+                      type="button"
                       onClick={() => setVariantIdx(idx)}
-                      className={`thumb-btn px-4 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 ${
-                        idx === variantIdx
-                          ? "bg-[#1C0D0A] text-white border-[#1C0D0A]"
-                          : "bg-white text-[#5C524E] border-[#E6C184]/40 hover:border-[#962854]"
+                      className={`px-4 py-2 rounded-[10px] text-xs sm:text-sm border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+                        isSelected
+                          ? "bg-[#FFF0F5] border-[#A71349] text-[#A71349] font-semibold"
+                          : "bg-white border-[#EBC9C4] text-[#7A4232] hover:bg-[#FAE6E6] font-medium"
                       }`}
                     >
-                      <span>{v.weight}</span>
-                      {hasVOffer && (
-                        <span className="text-[10px] bg-[#962854] text-white px-1.5 py-0.5 rounded-md font-bold">
-                          {v.offer ? (v.offer.length > 14 ? "OFFER" : v.offer) : "FREE 1/2kg"}
-                        </span>
+                      {isSelected && (
+                        <span className="material-symbols-outlined text-sm leading-none">check</span>
                       )}
+                      <span>{v.weight}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
-          ) : (
-            <div className="mb-5">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#5C524E] mb-2">Weight</p>
-              <div className="flex flex-wrap gap-2">
-                <span className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#1C0D0A] text-white border border-[#1C0D0A] inline-block shadow-xs">
-                  {variant.weight}
-                </span>
-              </div>
-            </div>
-          )}
 
-          {/* Egg Preference Dropdown (Available only for genuine celebration cakes) */}
-          {showEggPreference && (
-            <div className="mb-5 max-w-xs">
-              <label htmlFor="egg-preference-select" className="block text-xs font-bold uppercase tracking-wider text-[#5C524E] mb-2">
-                Cake Preference
-              </label>
-              <div className="relative">
-                <select
-                  id="egg-preference-select"
-                  value={eggless ? "eggless" : "egg"}
-                  onChange={(e) => setEggless(e.target.value === "eggless")}
-                  className="w-full appearance-none bg-white border-2 border-[#E6C184]/50 hover:border-[#962854] text-[#1C0D0A] font-bold text-sm px-4 py-3 pr-10 rounded-2xl shadow-sm focus:outline-none focus:border-[#962854] focus:ring-4 focus:ring-[#962854]/15 transition-all cursor-pointer"
-                >
-                  <option value="egg">With Egg</option>
-                  <option value="eggless">Eggless</option>
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-[#962854]">
-                  <span className="material-symbols-outlined text-xl">expand_more</span>
+            {/* Cake Preference */}
+            {showEggPreference && (
+              <div className="mb-5">
+                <p className="text-xs font-semibold text-[#7A4232] mb-2">Cake preference</p>
+                <div className="flex flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setEggless(false)}
+                    className={`px-4 py-2 rounded-[10px] text-xs sm:text-sm border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+                      !eggless
+                        ? "bg-[#FFF0F5] border-[#A71349] text-[#A71349] font-semibold"
+                        : "bg-white border-[#EBC9C4] text-[#7A4232] hover:bg-[#FAE6E6] font-medium"
+                    }`}
+                  >
+                    {!eggless && (
+                      <span className="material-symbols-outlined text-sm leading-none">check</span>
+                    )}
+                    <span>With egg</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEggless(true)}
+                    className={`px-4 py-2 rounded-[10px] text-xs sm:text-sm border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+                      eggless
+                        ? "bg-[#FFF0F5] border-[#A71349] text-[#A71349] font-semibold"
+                        : "bg-white border-[#EBC9C4] text-[#7A4232] hover:bg-[#FAE6E6] font-medium"
+                    }`}
+                  >
+                    {eggless && (
+                      <span className="material-symbols-outlined text-sm leading-none">check</span>
+                    )}
+                    <span>Eggless</span>
+                  </button>
                 </div>
-              </div>
-            </div>
-          )}
-
-          {/* Preparation Time Lead Time Section (Dynamic based on product category & egg preference) */}
-          <div className="mb-6 p-4 rounded-2xl border transition-all duration-300 bg-gradient-to-br from-[#FFFDF9] via-[#FAF5EE] to-[#FFF9F5] border-[#E6C184]/50 shadow-xs">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`w-7 h-7 rounded-full flex items-center justify-center text-sm ${
-                    prepDetails.is24Hour
-                      ? "bg-[#962854]/10 text-[#962854]"
-                      : "bg-emerald-100 text-emerald-800"
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-base">
-                    {prepDetails.is24Hour ? "schedule" : "timer"}
-                  </span>
-                </span>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C524E]">
-                  Preparation Time
-                </span>
-              </div>
-              <span
-                className={`px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs ${
-                  prepDetails.is24Hour
-                    ? "bg-[#962854] text-white"
-                    : "bg-emerald-700 text-white"
-                }`}
-              >
-                <span>{prepDetails.prepTime}</span>
-                {prepDetails.is24Hour && (
-                  <span className="text-[10px] font-normal opacity-90">• 24 Hours Lead</span>
-                )}
-              </span>
-            </div>
-
-            <p className="text-xs text-[#2A082C] font-medium leading-relaxed">
-              {prepDetails.description}
-            </p>
-
-            {prepDetails.is24Hour && (
-              <div className="mt-2.5 pt-2.5 border-t border-[#E6C184]/30 flex items-start gap-1.5 text-[11px] text-[#802B52]">
-                <span className="material-symbols-outlined text-sm shrink-0 mt-0.5">info</span>
-                <span>
-                  Delivery slots for this item become available strictly after 24 hours from your order time.
-                </span>
               </div>
             )}
-          </div>
 
-          {/* Quantity */}
-          <div className="mb-6">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#5C524E] mb-2">Quantity</p>
-            <div className="inline-flex items-center border border-[#E6C184]/40 rounded-xl overflow-hidden">
-              <button
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="w-10 h-10 flex items-center justify-center text-[#1C0D0A] hover:bg-[#FAF3EC]"
-                aria-label="Decrease quantity"
-              >
-                −
-              </button>
-              <span className="w-10 text-center text-sm font-bold">{quantity}</span>
-              <button
-                onClick={() => setQuantity((q) => Math.min(20, q + 1))}
-                className="w-10 h-10 flex items-center justify-center text-[#1C0D0A] hover:bg-[#FAF3EC]"
-                aria-label="Increase quantity"
-              >
-                +
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-3 mb-8">
-            <button onClick={handleAddToCart} className="add-to-cart-btn btn-secondary flex-1 py-3.5 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2">
-              <span className="material-symbols-outlined text-base">shopping_bag</span> Add to Cart
-            </button>
-            <button onClick={handleBuyNow} className="btn-primary flex-1 py-3.5 text-xs font-bold uppercase tracking-wider">
-              Buy Now
-            </button>
-          </div>
-
-          {/* Tabs */}
-          <div className="border-t border-[#E6C184]/30 pt-5">
-            <div className="flex gap-6 mb-4">
-              <button
-                onClick={() => setTab("description")}
-                className={`detail-tab-btn text-xs font-bold uppercase tracking-wider pb-2 border-b-2 transition-colors ${
-                  tab === "description" ? "border-[#962854] text-[#1C0D0A]" : "border-transparent text-[#9C8B84]"
-                }`}
-              >
-                Description
-              </button>
-              {product.ingredients && product.ingredients.length > 0 && (
+            {/* Preparation Time & Check Delivery */}
+            <div className="mb-5">
+              <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-[#7A4232]">
+                <span className="material-symbols-outlined text-base text-[#A71349]">schedule</span>
+                <span>Preparation time: {prepDetails.prepTime}</span>
+                <span className="text-[#EBC9C4]">|</span>
                 <button
-                  onClick={() => setTab("ingredients")}
-                  className={`detail-tab-btn text-xs font-bold uppercase tracking-wider pb-2 border-b-2 transition-colors ${
-                    tab === "ingredients" ? "border-[#962854] text-[#1C0D0A]" : "border-transparent text-[#9C8B84]"
-                  }`}
+                  type="button"
+                  onClick={() => setShowDeliveryInfo((prev) => !prev)}
+                  className="text-[#A71349] underline underline-offset-4 hover:text-[#86103B] font-medium cursor-pointer"
                 >
-                  Ingredients
+                  Check delivery
                 </button>
+              </div>
+              {showDeliveryInfo && (
+                <p className="mt-2 text-xs text-[#75534F] bg-white border border-[#EBC9C4] rounded-[10px] px-3.5 py-2.5">
+                  {prepDetails.description}
+                </p>
               )}
             </div>
-            <div className="detail-tab-content text-sm text-[#5C524E] leading-relaxed">
-              {tab === "description" ? (
-                <div className="space-y-3">
-                  <p>{product.description}</p>
-                  <div className="mt-3 pt-3 border-t border-[#E6C184]/30 flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-bold text-[#1C0D0A]">Preparation Time:</span>
-                    <span className={`inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-md ${
-                      prepDetails.is24Hour
-                        ? "bg-[#962854]/10 text-[#962854]"
-                        : "bg-emerald-50 text-emerald-800"
-                    }`}>
-                      <span className="material-symbols-outlined text-sm">schedule</span>
-                      {prepDetails.prepTime} ({prepDetails.badgeLabel})
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <ul className="list-disc pl-5 space-y-1">
-                  {product.ingredients?.map((ing) => (
-                    <li key={ing}>{ing}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
 
-      {/* Similar products */}
-      {similar.length > 0 && (
-        <div className="mt-16 pt-10 border-t border-[#E6C184]/30">
-          <h2 className="font-display font-bold text-2xl sm:text-3xl text-[#1C0D0A] mb-6">You May Also Like</h2>
-          <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-            {similar.map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
+            {/* Quantity */}
+            <div className="flex items-center gap-4 mb-6">
+              <span className="text-xs sm:text-sm font-semibold text-[#7A4232]">Quantity</span>
+              <div className="inline-flex items-center border border-[#EBC9C4] bg-white rounded-[10px] overflow-hidden h-10">
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  className="w-10 h-10 flex items-center justify-center text-[#7A4232] hover:bg-[#FAE6E6] transition-colors cursor-pointer"
+                  aria-label="Decrease quantity"
+                >
+                  −
+                </button>
+                <span className="w-10 text-center text-sm font-semibold text-[#7A4232]">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.min(20, q + 1))}
+                  className="w-10 h-10 flex items-center justify-center text-[#7A4232] hover:bg-[#FAE6E6] transition-colors cursor-pointer"
+                  aria-label="Increase quantity"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                className="flex-1 bg-[#A71349] hover:bg-[#86103B] text-white font-semibold text-sm px-6 py-3 rounded-[10px] transition-colors cursor-pointer"
+              >
+                Add to bag · ₹{(price * quantity).toLocaleString("en-IN")}
+              </button>
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                className="sm:w-44 bg-white border border-[#A71349] text-[#A71349] hover:bg-[#FFF0F5] font-semibold text-sm px-6 py-3 rounded-[10px] transition-colors cursor-pointer"
+              >
+                Buy now
+              </button>
+            </div>
           </div>
         </div>
-      )}
+
+        {/* More cakes */}
+        {similar.length > 0 && (
+          <div className="mt-12 pt-8 border-t border-[#EBC9C4]">
+            <h2 className="font-display font-bold text-xl sm:text-2xl text-[#7A4232] mb-5">
+              More cakes
+            </h2>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+              {similar.map((p) => (
+                <ProductCard key={p.id} product={p} />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

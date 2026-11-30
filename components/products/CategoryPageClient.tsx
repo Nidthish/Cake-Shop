@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { Product } from "@/types";
 import ProductCard from "@/components/products/ProductCard";
+import { HeroBackgroundLayers } from "@/components/home/HeroDecorations";
 
 export interface Pill {
   label: string;
@@ -116,64 +117,49 @@ export default function CategoryPageClient({
   }, [products, allPills, activePill, query, sort]);
 
   return (
-    <>
-      {/* ── Search & Subcategory Controls (Card UI - Responsive for Mobile & Desktop) ──────────────── */}
-      <section className="bg-white/95 backdrop-blur-md border-b border-[#F1E6DF] shadow-sm relative z-20 transition-all font-sans">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3">
-          <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
-            {/* Search Input Bar */}
-            <div className="relative flex-grow w-full sm:max-w-md">
-              <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-[#962854] text-lg pointer-events-none">
-                search
-              </span>
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={searchPlaceholder}
-                className="w-full bg-[#FFF9F5] border border-[#D8C3B3] focus:border-[#962854] focus:ring-2 focus:ring-[#962854]/20 rounded-lg pl-10 pr-4 py-2 text-sm font-semibold text-[#1C0D0A] outline-none transition-all placeholder-[#A89890] h-[40px]"
-                suppressHydrationWarning
-              />
-            </div>
-
-            {/* Sort & Reset Buttons */}
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as typeof sort)}
-                className="bg-[#FFF9F5] border border-[#D8C3B3] focus:border-[#962854] rounded-lg px-2.5 sm:px-3.5 py-2 text-xs font-bold text-[#1C0D0A] outline-none cursor-pointer flex-1 min-w-0 sm:flex-none h-[40px]"
-                suppressHydrationWarning
-              >
-                <option value="default">Featured</option>
-                <option value="price-asc">Price: Low to High</option>
-                <option value="price-desc">Price: High to Low</option>
-              </select>
-              <button
-                type="button"
-                onClick={resetAll}
-                className="flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold uppercase tracking-wider bg-[#962854] text-white hover:bg-[#2A082C] active:scale-95 shadow-xs rounded-lg transition-all whitespace-nowrap shrink-0 h-[40px] cursor-pointer"
-                suppressHydrationWarning
-                title="Reset all filters"
-              >
-                <span className="material-symbols-outlined text-sm leading-none font-bold">restart_alt</span>
-                <span>Reset</span>
-              </button>
-            </div>
+    <div className="relative bg-[#FFF9F6] w-full flex-grow font-sans -mt-[76px] sm:-mt-[82px] pt-[76px] sm:pt-[82px]">
+      <HeroBackgroundLayers subtle />
+      <div className="relative z-10 w-full max-w-[1320px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-4 sm:space-y-6">
+        {/* Top Title + Search Row */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-baseline gap-3">
+            <h1 className="font-display text-3xl sm:text-[42px] font-bold text-[#36130D] tracking-tight leading-none">
+              {allLabel}
+            </h1>
+            <span className="text-sm text-[#75534F] font-normal">
+              {filtered.length} {filtered.length === 1 ? "item" : "items"}
+            </span>
           </div>
 
-          {/* Subcategory Card Filter Pills (Edge-to-edge touch scroll on Mobile, Wrapped on Desktop) */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs font-bold no-scrollbar flex-nowrap sm:flex-wrap py-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+          <label className="flex items-center gap-2.5 w-full sm:w-[360px] md:w-[420px] border border-[#EBC9C4] focus-within:border-[#A71349] rounded-[12px] px-3.5 py-2.5 bg-transparent transition-colors">
+            <span className="material-symbols-outlined text-[#A71349] text-xl shrink-0">
+              search
+            </span>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={searchPlaceholder}
+              className="w-full min-w-0 bg-transparent border-0 text-sm text-[#36130D] placeholder-[#75534F] outline-none"
+              suppressHydrationWarning
+            />
+          </label>
+        </div>
+
+        {/* Filter Tabs + Sort Row */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 flex-nowrap sm:flex-wrap py-0.5">
             <button
               type="button"
               onClick={() => setActivePill("all")}
-              className={`cat-pill shrink-0 px-3.5 py-2 rounded-lg border transition-all whitespace-nowrap text-xs font-bold cursor-pointer active:scale-95 ${
+              className={`shrink-0 px-4 py-2 rounded-[10px] border text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer ${
                 activePill === "all"
-                  ? "bg-[#962854] text-white border-[#962854] shadow-xs"
-                  : "bg-[#FFF9F5] text-[#1C0D0A] border-[#D8C3B3] hover:border-[#962854] hover:bg-[#FAF0F2]"
+                  ? "bg-[#A71349] border-[#A71349] text-white font-semibold"
+                  : "bg-transparent border-[#EBC9C4] text-[#36130D] hover:bg-[#FAE6E6] font-medium"
               }`}
               suppressHydrationWarning
             >
-              {allLabel} <span className="opacity-80">({products.length})</span>
+              {allLabel}
             </button>
             {allPills.map((pill) => {
               const isActive = activePill === pill.keyword;
@@ -182,10 +168,10 @@ export default function CategoryPageClient({
                   key={pill.keyword}
                   type="button"
                   onClick={() => setActivePill(pill.keyword)}
-                  className={`cat-pill shrink-0 px-3.5 py-2 rounded-lg border transition-all whitespace-nowrap text-xs font-bold cursor-pointer active:scale-95 ${
+                  className={`shrink-0 px-4 py-2 rounded-[10px] border text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer ${
                     isActive
-                      ? "bg-[#962854] text-white border-[#962854] shadow-xs"
-                      : "bg-[#FFF9F5] text-[#1C0D0A] border-[#D8C3B3] hover:border-[#962854] hover:bg-[#FAF0F2]"
+                      ? "bg-[#A71349] border-[#A71349] text-white font-semibold"
+                      : "bg-transparent border-[#EBC9C4] text-[#36130D] hover:bg-[#FAE6E6] font-medium"
                   }`}
                   suppressHydrationWarning
                 >
@@ -194,17 +180,34 @@ export default function CategoryPageClient({
               );
             })}
           </div>
-        </div>
-      </section>
 
-      {/* ── Main Catalog Grid ─────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="flex items-center justify-between mb-6 pb-2 border-b border-[#E6C184]/20">
-          <span className="text-xs font-black uppercase tracking-wider text-[#1C0D0A]">
-            Showing {filtered.length} Item{filtered.length === 1 ? "" : "s"}
-          </span>
-        </div>
+          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+            <label className="flex items-center gap-1.5 border border-[#EBC9C4] rounded-[10px] px-3 py-2 text-xs sm:text-sm text-[#36130D] bg-transparent">
+              <span className="text-[#75534F]">Sort:</span>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as typeof sort)}
+                className="bg-transparent border-0 font-medium text-[#36130D] outline-none cursor-pointer pr-1"
+                suppressHydrationWarning
+              >
+                <option value="default">Featured</option>
+                <option value="price-asc">Price: low to high</option>
+                <option value="price-desc">Price: high to low</option>
+              </select>
+            </label>
 
+            {(activePill !== "all" || query || sort !== "default") && (
+              <button
+                type="button"
+                onClick={resetAll}
+                className="border border-[#EBC9C4] rounded-[10px] px-3.5 py-2 text-xs sm:text-sm text-[#36130D] hover:bg-[#FAE6E6] transition-colors cursor-pointer"
+                suppressHydrationWarning
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
         {filtered.length === 0 ? (
           <div className="text-center py-16 px-6 bg-[#FAF5EE] rounded-3xl border border-[#E6DBCE] max-w-lg mx-auto shadow-sm">
             <span className="material-symbols-outlined text-4xl text-[#962854] mb-3 block">cake</span>
@@ -231,13 +234,13 @@ export default function CategoryPageClient({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
             {filtered.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }

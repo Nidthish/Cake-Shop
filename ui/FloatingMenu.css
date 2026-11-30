@@ -1,0 +1,54 @@
+.fm-trigger, .fm-heading button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #361a12;
+  cursor: pointer;
+}
+.fm-panel {
+  --berry: #a01049;
+  position: fixed;
+  inset: auto;
+  top: var(--fm-top, 68px);
+  right: max(var(--fm-right, 12px), env(safe-area-inset-right));
+  width: min(340px, 86vw);
+  max-height: calc(100dvh - var(--fm-top, 68px) - max(14px, env(safe-area-inset-bottom)));
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #eedad7;
+  border-radius: 20px;
+  background: #fffaf7;
+  color: #32180f;
+  box-shadow: 0 12px 32px rgb(50 19 31 / 20%);
+  font: 500 16px/1.35 "DM Sans", system-ui, sans-serif;
+}
+.fm-panel[open] { display: flex; flex-direction: column; }
+.fm-panel::backdrop { background: rgb(44 15 32 / 33%); }
+.fm-heading, .fm-footer { flex: none; padding: 8px 14px; }
+.fm-heading, .fm-heading strong, .fm-links a, .fm-footer a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fm-heading { justify-content: space-between; border-bottom: 1px solid #f0dfdb; }
+.fm-heading strong { font-size: 18px; gap: 8px; }
+.fm-heading strong svg { color: var(--berry); }
+.fm-panel svg { width: 20px; height: 20px; flex: none; stroke-width: 1.7; }
+.fm-links { padding: 8px 12px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.fm-group + .fm-group { margin-top: 9px; }
+.fm-group:last-child { padding-top: 8px; border-top: 1px solid #ebdcd8; }
+.fm-group h2 { margin: 8px 12px 4px; color: #75635e; font-weight: 700; line-height: 1.5; font-family: inherit; font-size: 12px; text-transform: uppercase; letter-spacing: .09em; }
+.fm-links a, .fm-footer a { box-sizing: border-box; min-height: 44px; padding: 8px 12px; border-radius: 11px; text-decoration: none; color: inherit; }
+.fm-links a:hover, .fm-heading button:hover { background: #f8eeec; }
+.fm-links a[aria-current="page"] { background: #f7e2e9; color: var(--berry); font-weight: 700; }
+.fm-footer { padding-bottom: 12px; border-top: 1px solid #f0dfdb; }
+.fm-footer a { justify-content: center; background: var(--berry); color: white; font-weight: 700; }
+.fm-panel :focus-visible, .fm-trigger:focus-visible { outline: 2px solid #a01049; outline-offset: -2px; }
+.fm-footer a:focus-visible { outline-color: white; outline-offset: -4px; }

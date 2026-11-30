@@ -4,6 +4,7 @@ import { useMemo, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Product } from "@/types";
 import CakeCardInteractive from "@/components/products/CakeCardInteractive";
+import { HeroBackgroundLayers } from "@/components/home/HeroDecorations";
 
 function normalizeOfferFilter(raw?: string | null): string {
   if (!raw) return "all";
@@ -215,101 +216,38 @@ export default function CakesCatalogClient({
   }, [allCakes, currentSubCat, currentOffer, currentSearch, currentSort]);
 
   return (
-    <>
-      {/* ── HERO BANNER ────────────────────────────────────────────────────── */}
-      <section className="bg-gradient-to-r from-[#FFF9F5] via-[#FAF3EC] to-[#FAF0F2] py-10 sm:py-14 border-b border-[#E6C184]/20 text-center relative z-10 overflow-hidden">
-        {/* Subtle decorative background glow */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute -top-10 -left-10 w-44 h-44 bg-[#E6C184]/15 rounded-full blur-3xl animate-pulse" />
-          <div className="absolute -bottom-10 -right-10 w-48 h-48 bg-[#962854]/10 rounded-full blur-3xl animate-pulse" />
-        </div>
-
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10">
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-[#1C0D0A] mt-1 leading-tight tracking-tight">
-            Signature Cake Collection
-          </h1>
-          <p className="text-base sm:text-lg text-[#4A3E39] mt-3 max-w-2xl mx-auto leading-relaxed font-normal">
-            Every cake is handcrafted fresh to order. Choose your weight, pick
-            your preference, and we&apos;ll bake it fresh for you.
-          </p>
-        </div>
-      </section>
-
-      {/* ── FILTER BAR ──────────────────────────────────────────────── */}
-      <section className="bg-white/95 backdrop-blur-md border-b border-[#F1E6DF] shadow-sm relative z-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3">
-          {/* Search + Sort row */}
-          <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
-            <div className="relative flex-grow w-full sm:max-w-md">
-              <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-[#962854] text-lg pointer-events-none">
-                search
-              </span>
-              <input
-                type="text"
-                value={currentSearch}
-                onChange={(e) => setCurrentSearch(e.target.value)}
-                placeholder="Search Black Forest, Truffle, 0.5kg…"
-                className="w-full h-10 bg-[#FFF9F5] border border-[#D8C3B3] focus:border-[#962854] focus:ring-2 focus:ring-[#962854]/20 rounded-lg pl-10 pr-4 text-xs sm:text-sm font-semibold text-[#1C0D0A] outline-none transition-all placeholder-[#A89890]"
-                suppressHydrationWarning
-              />
-            </div>
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              {/* Offers filter dropdown */}
-              <div className="relative flex-1 min-w-0 sm:flex-none sm:w-44">
-                <select
-                  value={currentOffer}
-                  onChange={(e) => setCurrentOffer(e.target.value)}
-                  className={`w-full h-10 bg-[#FFF9F5] border rounded-lg pl-3 pr-7 text-xs font-bold outline-none cursor-pointer transition-all appearance-none truncate ${
-                    currentOffer !== "all"
-                      ? "border-[#962854] text-[#962854] ring-2 ring-[#962854]/20 bg-[#FAF0F2]"
-                      : "border-[#D8C3B3] text-[#1C0D0A] hover:border-[#962854] focus:border-[#962854]"
-                  }`}
-                  suppressHydrationWarning
-                  title="Filter cakes by offers"
-                >
-                  <option value="all">All Offers</option>
-                  <option value="1kg-half-kg">1kg + 1/2kg Offer</option>
-                  <option value="step-2">Step 2 Offer</option>
-                </select>
-                <span className="material-symbols-outlined pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-sm text-[#962854]">
-                  expand_more
-                </span>
-              </div>
-
-              {/* Sort dropdown */}
-              <div className="relative flex-1 min-w-0 sm:flex-none sm:w-36">
-                <select
-                  value={currentSort}
-                  onChange={(e) => setCurrentSort(e.target.value)}
-                  className="w-full h-10 bg-[#FFF9F5] border border-[#D8C3B3] hover:border-[#962854] focus:border-[#962854] rounded-lg pl-3 pr-7 text-xs font-bold text-[#1C0D0A] outline-none cursor-pointer appearance-none transition-all truncate"
-                  suppressHydrationWarning
-                >
-                  <option value="default">Featured</option>
-                  <option value="price-low">Price: Low to High</option>
-                  <option value="price-high">Price: High to Low</option>
-                  <option value="rating">Top Rated</option>
-                </select>
-                <span className="material-symbols-outlined pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-sm text-[#5C524E]">
-                  expand_more
-                </span>
-              </div>
-
-              {/* Reset button - Never cut off */}
-              <button
-                type="button"
-                onClick={resetAll}
-                className="h-10 flex items-center justify-center gap-1 px-3 sm:px-3.5 text-xs font-bold uppercase tracking-wider bg-[#962854] text-white hover:bg-[#2A082C] active:scale-95 shadow-xs rounded-lg transition-all whitespace-nowrap shrink-0"
-                suppressHydrationWarning
-                title="Reset all filters"
-              >
-                <span className="material-symbols-outlined text-sm leading-none">restart_alt</span>
-                <span>Reset</span>
-              </button>
-            </div>
+    <div className="relative bg-[#FFF9F6] w-full flex-grow -mt-[76px] sm:-mt-[82px] pt-[76px] sm:pt-[82px]">
+      <HeroBackgroundLayers subtle />
+      <main className="flex-grow w-full max-w-[1320px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 relative z-10 space-y-4 sm:space-y-6">
+        {/* Top Title + Search Row */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-baseline gap-3">
+            <h1 className="font-display text-3xl sm:text-[42px] font-bold text-[#36130D] tracking-tight leading-none">
+              Shop cakes
+            </h1>
+            <span className="text-sm text-[#75534F] font-normal">
+              {filteredCakes.length} {filteredCakes.length === 1 ? "cake" : "cakes"}
+            </span>
           </div>
 
-          {/* Category Filter Card Pills (Mobile & Desktop Responsive) */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar scrollbar-none py-1 -mx-4 px-4 sm:mx-0 sm:px-0 flex-nowrap sm:flex-wrap">
+          <label className="flex items-center gap-2.5 w-full sm:w-[360px] md:w-[420px] border border-[#EBC9C4] focus-within:border-[#A71349] rounded-[12px] px-3.5 py-2.5 bg-transparent transition-colors">
+            <span className="material-symbols-outlined text-[#A71349] text-xl shrink-0">
+              search
+            </span>
+            <input
+              type="search"
+              value={currentSearch}
+              onChange={(e) => setCurrentSearch(e.target.value)}
+              placeholder="Search cakes (e.g. Black Forest, Truffle…)"
+              className="w-full min-w-0 bg-transparent border-0 text-sm text-[#36130D] placeholder-[#75534F] outline-none"
+              suppressHydrationWarning
+            />
+          </label>
+        </div>
+
+        {/* Filter Tabs + Sort Row */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 flex-nowrap sm:flex-wrap py-0.5">
             {categoryPills.map((pill) => {
               const isActive = currentSubCat === pill.subcat;
               return (
@@ -317,50 +255,61 @@ export default function CakesCatalogClient({
                   key={pill.subcat}
                   type="button"
                   onClick={() => setCurrentSubCat(pill.subcat)}
-                  className={`cat-pill shrink-0 h-9 px-3.5 flex items-center justify-center rounded-lg border transition-all whitespace-nowrap text-xs font-bold cursor-pointer active:scale-95 ${
+                  className={`shrink-0 px-4 py-2 rounded-[10px] border text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer ${
                     isActive
-                      ? "bg-[#962854] text-white border-[#962854] shadow-xs"
-                      : "bg-[#FFF9F5] text-[#1C0D0A] border-[#D8C3B3] hover:border-[#962854] hover:bg-[#FAF0F2]"
+                      ? "bg-[#A71349] border-[#A71349] text-white font-semibold"
+                      : "bg-transparent border-[#EBC9C4] text-[#36130D] hover:bg-[#FAE6E6] font-medium"
                   }`}
                   suppressHydrationWarning
                 >
-                  {pill.label}{" "}
-                  {pill.subcat === "all" && (
-                    <span className="opacity-80 ml-1">({allCakes.length})</span>
-                  )}
+                  {pill.label}
                 </button>
               );
             })}
           </div>
-        </div>
-      </section>
 
-      {/* ── PRODUCTS SECTION ───────────────────────────────────────────────── */}
-      <main className="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 relative z-10 w-full">
-        {/* Results bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8 pb-4 border-b border-[#E6C184]/20">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm font-black uppercase tracking-wider text-[#1C0D0A]">
-                Showing {filteredCakes.length} Unique Cake
-                {filteredCakes.length !== 1 ? "s" : ""}
-              </span>
-              {currentOffer !== "all" && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-[#FAF0F2] text-[#962854] border border-[#962854]/30 px-2.5 py-0.5 rounded-full shadow-2xs">
-                  <span className="material-symbols-outlined text-xs">local_offer</span>
-                  {currentOffer === "1kg-half-kg"
-                    ? "1kg + 1/2kg Offer"
-                    : currentOffer === "step-2"
-                    ? "Step 2 Offer"
-                    : currentOffer === "step-1"
-                    ? "Step 1: Get 1kg Free"
-                    : currentOffer}
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-[#5C524E] mt-0.5">
-              Each cake is handcrafted fresh to order
-            </p>
+          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+            <label className="flex items-center gap-1.5 border border-[#EBC9C4] rounded-[10px] px-3 py-2 text-xs sm:text-sm text-[#36130D] bg-transparent">
+              <span className="text-[#75534F]">Sort:</span>
+              <select
+                value={currentSort}
+                onChange={(e) => setCurrentSort(e.target.value)}
+                className="bg-transparent border-0 font-medium text-[#36130D] outline-none cursor-pointer pr-1"
+                suppressHydrationWarning
+              >
+                <option value="default">Featured</option>
+                <option value="price-low">Price: low to high</option>
+                <option value="price-high">Price: high to low</option>
+                <option value="rating">Top rated</option>
+              </select>
+            </label>
+
+            <select
+              value={currentOffer}
+              onChange={(e) => setCurrentOffer(e.target.value)}
+              className={`border rounded-[10px] px-3 py-2 text-xs sm:text-sm outline-none cursor-pointer bg-transparent ${
+                currentOffer !== "all"
+                  ? "border-[#A71349] text-[#A71349] font-semibold"
+                  : "border-[#EBC9C4] text-[#36130D] hover:bg-[#FAE6E6]"
+              }`}
+              suppressHydrationWarning
+              title="Filter cakes by offers"
+            >
+              <option value="all">All Offers</option>
+              <option value="1kg-half-kg">1kg + 1/2kg Offer</option>
+              <option value="step-2">Step 2 Offer</option>
+            </select>
+
+            {(currentSubCat !== "all" || currentOffer !== "all" || currentSearch || currentSort !== "default") && (
+              <button
+                type="button"
+                onClick={resetAll}
+                className="border border-[#EBC9C4] rounded-[10px] px-3.5 py-2 text-xs sm:text-sm text-[#36130D] hover:bg-[#FAE6E6] transition-colors cursor-pointer"
+                suppressHydrationWarning
+              >
+                Reset
+              </button>
+            )}
           </div>
         </div>
 
@@ -370,7 +319,7 @@ export default function CakesCatalogClient({
             <span className="material-symbols-outlined text-6xl text-[#D8C3B3]">
               cake
             </span>
-            <h3 className="font-display font-bold text-2xl text-[#1C0D0A] mt-4">
+            <h3 className="font-display font-bold text-2xl text-[#5A2720] mt-4">
               No cakes found
             </h3>
             <p className="text-sm text-[#4A3E39] mt-2">
@@ -387,7 +336,7 @@ export default function CakesCatalogClient({
         ) : (
           <div
             id="cakes-grid"
-            className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 min-h-[400px]"
+            className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4"
           >
             {filteredCakes.map((p, idx) => (
               <CakeCardInteractive
@@ -401,6 +350,6 @@ export default function CakesCatalogClient({
           </div>
         )}
       </main>
-    </>
+    </div>
   );
 }

@@ -43,24 +43,11 @@ export default async function Page() {
   const products = getProductsByCategory("first-birthday", allProducts);
 
   return (
-    <>
-      <section className="bg-gradient-to-r from-[#FFF9F5] via-[#FAF3EC] to-[#FAF0F2] py-10 sm:py-14 border-b border-[#E6C184]/20 text-center relative z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 max-w-2xl">
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-[#1C0D0A] mt-1 leading-tight tracking-tight">
-            Low Sugar 1st Birthday Smash Cakes
-          </h1>
-          <p className="text-base sm:text-lg text-[#4A3E39] mt-3 leading-relaxed font-sans font-normal">
-            Ultra-soft vanilla smash cakes, safari animal tiers, and royal princess crowns for your baby&apos;s first celebration.
-          </p>
-        </div>
-      </section>
-
-      <CategoryPageClient
-        products={products}
-        pills={BIRTHDAY_PILLS}
+    <CategoryPageClient
+      products={products}
+      pills={BIRTHDAY_PILLS}
         allLabel="All 1st Birthday Cakes"
         searchPlaceholder="Search Safari, Prince Crown, Fairy, Teddy Bear, Smash Cakes..."
       />
-    </>
   );
 }

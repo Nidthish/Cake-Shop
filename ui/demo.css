@@ -1,0 +1,4 @@
+body { margin:0; background:#fff6f0; color:#361a12; font-family:system-ui,sans-serif; }
+.demo-bar { height:60px; padding:0 14px; display:flex; align-items:center; justify-content:space-between; background:#fffaf8; border-bottom:1px solid #eedad7; }
+.demo-main { padding:24px; max-width:560px; margin:auto; }
+.demo-main img { width:100%; border-radius:18px; }

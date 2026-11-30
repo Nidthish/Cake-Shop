@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Manrope } from "next/font/google";
+import { Poppins } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/cart/CartProvider";
 import { ToastProvider } from "@/components/common/ToastProvider";
@@ -8,22 +8,15 @@ import RouteLoadingIndicator from "@/components/common/RouteLoadingIndicator";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import FloatingActions from "@/components/layout/FloatingActions";
-import BakeryBackground from "@/components/layout/BakeryBackground";
 import OfferPosterPopup from "@/components/common/OfferPosterPopup";
+import FallingStarsOverlay from "@/components/common/FallingStarsOverlay";
 import { SITE_URL } from "@/lib/site";
 
-const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
-  variable: "--font-cormorant",
-  display: "swap",
-});
-
-const manrope = Manrope({
+const poppins = Poppins({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-manrope",
+  style: ["normal", "italic"],
+  variable: "--font-poppins",
   display: "swap",
 });
 
@@ -254,7 +247,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${cormorant.variable} ${manrope.variable} scroll-smooth`} suppressHydrationWarning>
+    <html lang="en" className={`${poppins.variable} scroll-smooth`} suppressHydrationWarning>
       <head>
         {/* Google Site Name & Identity Metas */}
         <meta name="application-name" content="LollipopCakeShop" />
@@ -291,7 +284,7 @@ export default function RootLayout({
         </Suspense>
         <ToastProvider>
           <CartProvider>
-            <BakeryBackground />
+            <FallingStarsOverlay />
             <Navbar />
             <main className="relative z-10">{children}</main>
             <Footer />
