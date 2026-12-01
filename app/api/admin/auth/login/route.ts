@@ -122,7 +122,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (user.role !== "ADMIN" && user.role !== "SUPERADMIN") {
+    if (user.role !== "SUPERADMIN") {
       return NextResponse.json(
         { success: false, error: genericAuthError },
         { status: 401 }

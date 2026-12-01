@@ -168,8 +168,8 @@ export const FrostedCupcakeArt = ({ className = "w-36 h-40" }: { className?: str
 export const HeroBackgroundLayers = ({ subtle = false }: { subtle?: boolean }) => {
   return (
     <div
-      className={`pointer-events-none fixed inset-0 overflow-hidden z-0 ${
-        subtle ? "opacity-55" : ""
+      className={`pointer-events-none select-none fixed inset-0 overflow-hidden z-0 transform-gpu ${
+        subtle ? "opacity-80" : ""
       }`}
       aria-hidden="true"
     >
@@ -177,7 +177,7 @@ export const HeroBackgroundLayers = ({ subtle = false }: { subtle?: boolean }) =
       <svg
         viewBox="0 0 420 260"
         fill="none"
-        className="absolute top-0 left-0 w-64 sm:w-80 lg:w-[400px] opacity-90"
+        className="absolute top-0 left-0 w-44 sm:w-80 lg:w-[400px] opacity-90"
       >
         <path
           d="M0 0H400C360 40 310 68 250 72C195 76 160 115 115 148C78 175 38 190 0 225V0Z"
@@ -194,7 +194,7 @@ export const HeroBackgroundLayers = ({ subtle = false }: { subtle?: boolean }) =
       <svg
         viewBox="0 0 360 220"
         fill="none"
-        className="absolute top-0 right-0 w-52 sm:w-64 lg:w-80 opacity-85"
+        className="absolute top-0 right-0 w-36 sm:w-64 lg:w-80 opacity-85"
       >
         <path
           d="M360 0H40C85 32 140 42 195 62C248 82 292 128 360 165V0Z"
@@ -208,7 +208,7 @@ export const HeroBackgroundLayers = ({ subtle = false }: { subtle?: boolean }) =
           viewBox="0 0 1440 160"
           fill="none"
           preserveAspectRatio="none"
-          className="w-full h-24 sm:h-32 lg:h-36"
+          className="w-full h-20 sm:h-32 lg:h-36"
         >
           <path
             d="M0 95C130 45 260 50 390 88C520 125 660 58 800 68C940 78 1060 122 1200 84C1310 56 1390 52 1440 66V160H0V95Z"
@@ -226,11 +226,11 @@ export const HeroBackgroundLayers = ({ subtle = false }: { subtle?: boolean }) =
       </div>
 
       {/* Scattered Floating Doodle Hearts & Golden Sparkles */}
-      <SparkleStar className="absolute top-28 left-4 lg:top-36 lg:left-7 w-5 h-5 lg:w-6 lg:h-6 animate-float-slow opacity-90" />
+      <SparkleStar className="absolute top-24 left-2.5 sm:top-28 sm:left-4 lg:top-36 lg:left-7 w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6 animate-float-slow opacity-90" />
       <DoodleHeart className="hidden lg:block absolute top-[26%] left-[50%] w-6 h-6 animate-float-med -rotate-12 opacity-85" />
       <SparkleStar className="hidden lg:block absolute top-[38%] left-[48%] w-5 h-5 animate-float-fast opacity-85" />
       <DoodleHeart className="hidden lg:block absolute bottom-24 left-[47%] w-6 h-6 animate-float-slow rotate-12 opacity-85" />
-      <SparkleStar className="absolute top-48 right-4 lg:top-[32%] lg:right-8 w-6 h-6 animate-float-med opacity-90" />
+      <SparkleStar className="absolute top-40 right-2.5 sm:top-48 sm:right-4 lg:top-[32%] lg:right-8 w-4 h-4 sm:w-6 sm:h-6 animate-float-med opacity-90" />
       <DoodleHeart className="hidden lg:block absolute bottom-28 right-8 w-6 h-6 animate-float-fast -rotate-12 opacity-85" />
 
       {/* Illustrated Frosted Cupcake (Home page hero only) */}

@@ -1175,3 +1175,311 @@ export async function sendOrderCancelledEmail(
     return { success: false, error: error?.message || "Email sending failed" };
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. CUSTOM / 1ST BIRTHDAY / WEDDING CAKE REQUEST EMAIL TO BAKERY ADMIN
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface CustomCakeRequestEmailData {
+  requestId: string;
+  customType: "FIRST_BIRTHDAY" | "WEDDING" | "CUSTOMIZED" | string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string;
+  cakeName?: string;
+  flavorPreference: string;
+  isEggless: boolean;
+  tierOrWeight: string;
+  description?: string;
+  referenceImageUrl?: string;
+  requestedDate?: string;
+  addressOrSlot?: string;
+}
+
+function escapeHtml(str: string | undefined | null): string {
+  if (!str) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getCustomTypeLabel(type: string): string {
+  switch (type) {
+    case "FIRST_BIRTHDAY":
+      return "1st Birthday Cake";
+    case "WEDDING":
+      return "Wedding Cake";
+    default:
+      return "Customized Cake";
+  }
+}
+
+export async function sendCustomCakeRequestEmail(
+  data: CustomCakeRequestEmailData
+): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  const adminEmail = "trichylollipop@gmail.com";
+  const typeLabel = getCustomTypeLabel(data.customType);
+  const fullImageUrl = data.referenceImageUrl
+    ? data.referenceImageUrl.startsWith("http")
+      ? data.referenceImageUrl
+      : `${SITE_URL}${data.referenceImageUrl.startsWith("/") ? "" : "/"}${encodeURI(data.referenceImageUrl)}`
+    : "";
+
+  const subject = `🎂 New ${typeLabel} Request #${data.requestId} from ${data.customerName}`;
+
+  const textContent = `NEW ${typeLabel.toUpperCase()} REQUEST — LOLLIPOP CAKE SHOP
+============================================================
+Request ID:      #${data.requestId}
+Category:        ${typeLabel}
+Customer Name:   ${data.customerName}
+Customer Phone:  ${data.customerPhone}
+Customer Email:  ${data.customerEmail || "Not provided"}
+------------------------------------------------------------
+${data.cakeName ? `Cake / Purpose:  ${data.cakeName}\n` : ""}Egg / Eggless:   ${data.isEggless ? "Eggless" : "With Egg"}
+Flavour:         ${data.flavorPreference}
+Budget / Size:   ${data.tierOrWeight}
+Delivery Date:   ${data.requestedDate || "Flexible"}
+Address / Slot:  ${data.addressOrSlot || "Not specified"}
+Description:     ${data.description || "None"}
+${fullImageUrl ? `Cake Photo URL:  ${fullImageUrl}\n` : ""}============================================================
+View and manage this request in your Admin Panel: ${SITE_URL}/admin`;
+
+  const htmlContent = `
+  <!DOCTYPE html>
+  <html lang="en">
+  <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+  <body style="margin:0;padding:0;background-color:#FAF8F5;font-family:'Segoe UI',Arial,sans-serif;color:#1C0D0A;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:24px 12px;background-color:#FAF8F5;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#FFFFFF;border-radius:16px;border:1px solid #E6DBCE;overflow:hidden;">
+            <tr>
+              <td style="background:#802B52;padding:22px 28px;text-align:center;color:#FFFFFF;">
+                <p style="margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#FFD6E6;font-weight:700;">Lollipop Cake Shop • Admin Alert</p>
+                <h1 style="margin:6px 0 0 0;font-size:22px;font-weight:700;">New ${typeLabel} Request</h1>
+                <p style="margin:4px 0 0 0;font-size:13px;color:#FCE7F3;">Request #${data.requestId}</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px 28px;">
+                ${
+                  fullImageUrl
+                    ? `<div style="text-align:center;margin-bottom:20px;">
+                        <img src="${fullImageUrl}" alt="Requested Cake" style="max-width:100%;max-height:280px;border-radius:12px;border:1px solid #E6DBCE;object-fit:cover;" />
+                        <p style="margin:6px 0 0 0;font-size:11px;color:#7A6B72;">Requested Cake Reference Photo</p>
+                      </div>`
+                    : ""
+                }
+                <table width="100%" cellspacing="0" cellpadding="8" style="border-collapse:collapse;font-size:13.5px;">
+                  <tr style="border-bottom:1px solid #F0E6DE;"><td style="color:#7A6B72;width:38%;font-weight:600;">Customer Name</td><td style="font-weight:700;color:#1C0D0A;">${escapeHtml(data.customerName)}</td></tr>
+                  <tr style="border-bottom:1px solid #F0E6DE;"><td style="color:#7A6B72;font-weight:600;">Phone</td><td style="font-weight:700;color:#802B52;">${escapeHtml(data.customerPhone)}</td></tr>
+                  ${data.customerEmail ? `<tr style="border-bottom:1px solid #F0E6DE;"><td style="color:#7A6B72;font-weight:600;">Email</td><td>${escapeHtml(data.customerEmail)}</td></tr>` : ""}
+                  <tr style="border-bottom:1px solid #F0E6DE;"><td style="color:#7A6B72;font-weight:600;">Category</td><td><strong>${escapeHtml(typeLabel)}</strong></td></tr>
+                  ${data.cakeName ? `<tr style="border-bottom:1px solid #F0E6DE;"><td style="color:#7A6B72;font-weight:600;">Cake / Purpose</td><td>${escapeHtml(data.cakeName)}</td></tr>` : ""}
+                  <tr style="border-bottom:1px solid #F0E6DE;"><td style="color:#7A6B72;font-weight:600;">Egg / Eggless</td><td>${data.isEggless ? "Eggless" : "With Egg"}</td></tr>
+                  <tr style="border-bottom:1px solid #F0E6DE;"><td style="color:#7A6B72;font-weight:600;">Flavour Variety</td><td>${escapeHtml(data.flavorPreference)}</td></tr>
+                  <tr style="border-bottom:1px solid #F0E6DE;"><td style="color:#7A6B72;font-weight:600;">Budget / Weight</td><td><strong>${escapeHtml(data.tierOrWeight)}</strong></td></tr>
+                  <tr style="border-bottom:1px solid #F0E6DE;"><td style="color:#7A6B72;font-weight:600;">Delivery Date</td><td>${escapeHtml(data.requestedDate || "Flexible")}</td></tr>
+                  ${data.addressOrSlot ? `<tr style="border-bottom:1px solid #F0E6DE;"><td style="color:#7A6B72;font-weight:600;">Address / Slot</td><td>${escapeHtml(data.addressOrSlot)}</td></tr>` : ""}
+                  ${data.description ? `<tr><td style="color:#7A6B72;font-weight:600;vertical-align:top;">Notes / Description</td><td>${escapeHtml(data.description)}</td></tr>` : ""}
+                </table>
+                <div style="text-align:center;margin-top:24px;">
+                  <a href="${SITE_URL}/admin" style="display:inline-block;background:#802B52;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:13px;padding:12px 24px;border-radius:10px;">Open Admin Panel</a>
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+  </html>`;
+
+  try {
+    const smtpUser = (process.env.SMTP_USER || "").trim();
+    let fromAddress = process.env.EMAIL_FROM?.trim();
+    if (!fromAddress || !fromAddress.includes("@")) {
+      const fallbackEmail = smtpUser || process.env.INITIAL_ADMIN_EMAIL || "orders@lollipopcakeshop.in";
+      fromAddress = `"Lollipop Cake Shop" <${fallbackEmail}>`;
+    }
+
+    if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+      console.log(`ℹ️ [Email Test Mode] Simulated custom cake request email to ${adminEmail} (#${data.requestId}).`);
+      return { success: true, messageId: `test-custom-req-${data.requestId}` };
+    }
+
+    const transporter = getTransporter();
+    const info = await transporter.sendMail({
+      from: fromAddress,
+      to: adminEmail,
+      replyTo: data.customerEmail?.trim() || smtpUser || undefined,
+      subject,
+      text: textContent,
+      html: htmlContent,
+    });
+    console.log(`✅ [Email Service] Sent custom cake request email to ${adminEmail}! Message ID: ${info.messageId}`);
+    return { success: true, messageId: info.messageId };
+  } catch (error: any) {
+    console.error("❌ [Email Service Error] Failed to send custom cake request email:", error?.message || error);
+    return { success: false, error: error?.message || "Email sending failed" };
+  }
+}
+
+export interface CustomCakeStatusEmailData {
+  requestId: string;
+  customType: string;
+  customerName: string;
+  customerEmail: string;
+  cakeName?: string;
+  flavorPreference: string;
+  isEggless: boolean;
+  customerBudget: string;
+  status: "CONFIRMED" | "QUOTED" | "CANCELLED" | string;
+  quotedPrice?: number | null;
+  adminNotes?: string;
+}
+
+export async function sendCustomCakeStatusEmail(
+  data: CustomCakeStatusEmailData
+): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  const toAddress = data.customerEmail?.trim();
+  if (!toAddress || !toAddress.includes("@") || toAddress === "not-provided@lollipopcakeshop.in") {
+    return { success: false, error: "No valid customer email on request" };
+  }
+
+  const typeLabel = getCustomTypeLabel(data.customType);
+  const isApproved = data.status === "CONFIRMED";
+  const isQuoted = data.status === "QUOTED";
+  const isRejected = data.status === "CANCELLED";
+
+  const statusHeading = isApproved
+    ? "Your Cake Request is Approved!"
+    : isQuoted
+    ? "Updated Budget Quote for Your Cake"
+    : isRejected
+    ? "Update on Your Cake Request (Cancelled)"
+    : `Cake Request Status: ${data.status}`;
+
+  const statusBadgeColor = isApproved
+    ? "#15803D"
+    : isQuoted
+    ? "#B45309"
+    : isRejected
+    ? "#B91C1C"
+    : "#802B52";
+
+  const subject = isApproved
+    ? `✅ Approved: ${typeLabel} Request #${data.requestId} - Lollipop Cake Shop`
+    : isQuoted
+    ? `💰 New Budget Quote (₹${data.quotedPrice}) for #${data.requestId} - Lollipop Cake Shop`
+    : isRejected
+    ? `❌ Request #${data.requestId} Update - Lollipop Cake Shop`
+    : `🎂 Update on Cake Request #${data.requestId} - Lollipop Cake Shop`;
+
+  const textContent = `LOLLIPOP CAKE SHOP — ${statusHeading.toUpperCase()}
+============================================================
+Dear ${data.customerName},
+
+Here is the latest update on your ${typeLabel} request (#${data.requestId}):
+
+Status:          ${isApproved ? "APPROVED" : isQuoted ? "NEW BUDGET ASSIGNED" : isRejected ? "CANCELLED / REJECTED" : data.status}
+Cake / Purpose:  ${data.cakeName || typeLabel}
+Egg / Eggless:   ${data.isEggless ? "Eggless" : "With Egg"}
+Flavour:         ${data.flavorPreference}
+Your Budget:     ${data.customerBudget}
+${data.quotedPrice !== null && data.quotedPrice !== undefined ? `Assigned Budget: Rs. ${Number(data.quotedPrice).toLocaleString("en-IN")}\n` : ""}${data.adminNotes ? `Bakery Message:  ${data.adminNotes}\n` : ""}
+------------------------------------------------------------
+For any questions or to confirm your order, call or WhatsApp us at:
++91 84893 24697 / +91 96558 88829
+Email: trichylollipop@gmail.com
+Website: ${SITE_URL}`;
+
+  const htmlContent = `
+  <!DOCTYPE html>
+  <html lang="en">
+  <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+  <body style="margin:0;padding:0;background-color:#FAF8F5;font-family:'Segoe UI',Arial,sans-serif;color:#1C0D0A;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:24px 12px;background-color:#FAF8F5;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#FFFFFF;border-radius:16px;border:1px solid #E6DBCE;overflow:hidden;">
+            <tr>
+              <td style="background:${statusBadgeColor};padding:22px 28px;text-align:center;color:#FFFFFF;">
+                <p style="margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;opacity:0.9;font-weight:700;">Lollipop Cake Shop • Request #${data.requestId}</p>
+                <h1 style="margin:6px 0 0 0;font-size:21px;font-weight:700;">${statusHeading}</h1>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px 28px;font-size:14px;line-height:1.6;">
+                <p style="margin:0 0 16px 0;">Dear <strong>${escapeHtml(data.customerName)}</strong>,</p>
+                <p style="margin:0 0 18px 0;color:#4A3E39;">
+                  ${
+                    isApproved
+                      ? "Great news! Our bakery team has approved your cake request and is ready to prepare it for your celebration."
+                      : isQuoted
+                      ? "Our master bakers have reviewed your cake request and assigned an updated budget quote below."
+                      : isRejected
+                      ? "We regret to inform you that we are unable to fulfill this cake request at this time."
+                      : "Your cake request status has been updated."
+                  }
+                </p>
+                <table width="100%" cellspacing="0" cellpadding="8" style="border-collapse:collapse;font-size:13.5px;background:#FAF5EE;border-radius:10px;">
+                  <tr style="border-bottom:1px solid #E6DBCE;"><td style="color:#7A6B72;width:40%;font-weight:600;">Cake / Category</td><td style="font-weight:700;">${escapeHtml(data.cakeName || typeLabel)}</td></tr>
+                  <tr style="border-bottom:1px solid #E6DBCE;"><td style="color:#7A6B72;font-weight:600;">Egg / Eggless</td><td>${data.isEggless ? "Eggless" : "With Egg"}</td></tr>
+                  <tr style="border-bottom:1px solid #E6DBCE;"><td style="color:#7A6B72;font-weight:600;">Flavour</td><td>${escapeHtml(data.flavorPreference)}</td></tr>
+                  <tr style="border-bottom:1px solid #E6DBCE;"><td style="color:#7A6B72;font-weight:600;">Your Budget</td><td>${escapeHtml(data.customerBudget)}</td></tr>
+                  ${
+                    data.quotedPrice !== null && data.quotedPrice !== undefined
+                      ? `<tr style="border-bottom:1px solid #E6DBCE;"><td style="color:#7A6B72;font-weight:600;">Assigned Budget</td><td style="font-weight:700;color:#802B52;font-size:15px;">₹${Number(data.quotedPrice).toLocaleString("en-IN")}</td></tr>`
+                      : ""
+                  }
+                  ${
+                    data.adminNotes
+                      ? `<tr><td style="color:#7A6B72;font-weight:600;vertical-align:top;">Bakery Message</td><td style="color:#1C0D0A;">${escapeHtml(data.adminNotes)}</td></tr>`
+                      : ""
+                  }
+                </table>
+                <p style="margin:20px 0 0 0;font-size:12.5px;color:#5C524E;">
+                  Need to discuss further? Call or WhatsApp us at <strong>+91 84893 24697</strong> / <strong>+91 96558 88829</strong>.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+  </html>`;
+
+  try {
+    const smtpUser = (process.env.SMTP_USER || "").trim();
+    let fromAddress = process.env.EMAIL_FROM?.trim();
+    if (!fromAddress || !fromAddress.includes("@")) {
+      const fallbackEmail = smtpUser || process.env.INITIAL_ADMIN_EMAIL || "orders@lollipopcakeshop.in";
+      fromAddress = `"Lollipop Cake Shop" <${fallbackEmail}>`;
+    }
+
+    if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+      console.log(`ℹ️ [Email Test Mode] Simulated status email to ${toAddress} (${data.status}).`);
+      return { success: true, messageId: `test-status-${data.requestId}` };
+    }
+
+    const transporter = getTransporter();
+    const info = await transporter.sendMail({
+      from: fromAddress,
+      to: toAddress,
+      replyTo: "trichylollipop@gmail.com",
+      subject,
+      text: textContent,
+      html: htmlContent,
+    });
+    console.log(`✅ [Email Service] Sent custom cake status email to ${toAddress}! Message ID: ${info.messageId}`);
+    return { success: true, messageId: info.messageId };
+  } catch (error: any) {
+    console.error("❌ [Email Service Error] Failed to send custom cake status email:", error?.message || error);
+    return { success: false, error: error?.message || "Email sending failed" };
+  }
+}

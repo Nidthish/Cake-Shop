@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import BranchSection from "@/components/about/BranchSection";
 import ScrollReveal from "@/components/common/ScrollReveal";
+import { HeroBackgroundLayers } from "@/components/home/HeroDecorations";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -68,11 +69,13 @@ const FAQS = [
 
 export default function AboutPage() {
   return (
-    <div className="bg-[#FFF9F5] text-[#1C0D0A] min-h-screen overflow-x-hidden">
+    <div className="relative bg-[#FFF9F6] text-[#1C0D0A] min-h-screen w-full flex-grow overflow-x-clip -mt-[76px] sm:-mt-[82px] pt-[76px] sm:pt-[82px]">
+      <HeroBackgroundLayers subtle />
+      <div className="relative z-10">
       {/* ───────────────────────────────────────────────────────────────
          1. HERO SECTION
          ─────────────────────────────────────────────────────────────── */}
-      <section className="relative bg-gradient-to-r from-[#FFF9F5] via-[#FAF3EC] to-[#FAF0F2] py-10 sm:py-14 border-b border-[#E6C184]/30 overflow-hidden">
+      <section className="relative py-10 sm:py-14 border-b border-[#E6C184]/30 overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <ScrollReveal direction="left" distance={50} duration={850} className="lg:col-span-7 space-y-4 sm:space-y-5 text-center lg:text-left">
 
@@ -236,7 +239,7 @@ export default function AboutPage() {
       {/* ───────────────────────────────────────────────────────────────
          4. PROMISE + FOCUS BAND SECTION
          ─────────────────────────────────────────────────────────────── */}
-      <section className="py-10 sm:py-14 bg-[#FAF3EC] border-y border-[#E6C184]/40 overflow-hidden">
+      <section className="py-10 sm:py-14 bg-[#FAF3EC]/65 backdrop-blur-[2px] border-y border-[#E6C184]/40 overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
           {/* Promise Column */}
           <ScrollReveal direction="left" distance={50} duration={850} className="lg:col-span-5 space-y-4">
@@ -431,7 +434,7 @@ export default function AboutPage() {
       {/* ───────────────────────────────────────────────────────────────
          8. CLOSING SECTION
          ─────────────────────────────────────────────────────────────── */}
-      <section className="py-10 sm:py-14 bg-gradient-to-r from-[#FAF3EC] via-[#FAF0F2] to-[#FAF3EC] text-center border-y border-[#E6C184]/40 overflow-hidden">
+      <section className="py-10 sm:py-14 bg-[#FAF3EC]/55 backdrop-blur-[2px] text-center border-y border-[#E6C184]/40 overflow-hidden">
         <ScrollReveal direction="up" distance={40} duration={850} className="max-w-4xl mx-auto px-4 sm:px-6 space-y-4">
           <h2 className="font-display font-bold text-2xl sm:text-4xl text-[#1C0D0A]">
             More than just a cake
@@ -506,6 +509,7 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
+      </div>
     </div>
   );
 }

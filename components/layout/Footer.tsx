@@ -49,9 +49,13 @@ export default function Footer() {
               <li><Link href="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</Link></li>
               <li><Link href="/refund-policy" className="hover:text-white transition-colors">Refund & Cancellation</Link></li>
               <li><Link href="/shipping-policy" className="hover:text-white transition-colors">Shipping & Delivery</Link></li>
-              <li className="pt-1 text-[#FFD6E6]">
-                <a href="tel:+918489324697" className="hover:text-white">+91 84893 24697</a>
-                {" • "}
+              <li className="pt-1 text-[#FFD6E6] flex flex-wrap items-center gap-x-2 gap-y-1">
+                <a href="tel:+918489324697" className="hover:text-white whitespace-nowrap">+91 84893 24697</a>
+                <span>•</span>
+                <a href="tel:+919655888829" className="hover:text-white whitespace-nowrap">+91 96558 88829</a>
+                <span>•</span>
+                <a href="tel:+917373737810" className="hover:text-white whitespace-nowrap">+91 73737 37810</a>
+                <span>•</span>
                 <a href="mailto:trichylollipop@gmail.com" className="hover:text-white">trichylollipop@gmail.com</a>
               </li>
             </ul>

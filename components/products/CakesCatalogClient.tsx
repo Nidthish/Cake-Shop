@@ -219,35 +219,82 @@ export default function CakesCatalogClient({
     <div className="relative bg-[#FFF9F6] w-full flex-grow -mt-[76px] sm:-mt-[82px] pt-[76px] sm:pt-[82px]">
       <HeroBackgroundLayers subtle />
       <main className="flex-grow w-full max-w-[1320px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 relative z-10 space-y-4 sm:space-y-6">
-        {/* Top Title + Search Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-baseline gap-3">
+        {/* Top Title + Filters + Search Row */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 lg:gap-4">
+          <div className="flex items-baseline gap-3 shrink-0">
             <h1 className="font-display text-3xl sm:text-[42px] font-bold text-[#36130D] tracking-tight leading-none">
               Shop cakes
             </h1>
-            <span className="text-sm text-[#75534F] font-normal">
+            <span className="text-sm text-[#75534F] font-normal whitespace-nowrap">
               {filteredCakes.length} {filteredCakes.length === 1 ? "cake" : "cakes"}
             </span>
           </div>
 
-          <label className="flex items-center gap-2.5 w-full sm:w-[360px] md:w-[420px] border border-[#EBC9C4] focus-within:border-[#A71349] rounded-[12px] px-3.5 py-2.5 bg-transparent transition-colors">
-            <span className="material-symbols-outlined text-[#A71349] text-xl shrink-0">
-              search
-            </span>
-            <input
-              type="search"
-              value={currentSearch}
-              onChange={(e) => setCurrentSearch(e.target.value)}
-              placeholder="Search cakes (e.g. Black Forest, Truffle…)"
-              className="w-full min-w-0 bg-transparent border-0 text-sm text-[#36130D] placeholder-[#75534F] outline-none"
-              suppressHydrationWarning
-            />
-          </label>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 lg:flex-1 lg:justify-end">
+            {/* Sort & Offer Filters (between Shop cakes and Search) */}
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <label className="flex items-center gap-1.5 border border-[#EBC9C4] rounded-[10px] px-3 py-2 text-xs sm:text-sm text-[#36130D] bg-transparent">
+                <span className="text-[#75534F]">Sort:</span>
+                <select
+                  value={currentSort}
+                  onChange={(e) => setCurrentSort(e.target.value)}
+                  className="bg-transparent border-0 font-medium text-[#36130D] outline-none cursor-pointer pr-1"
+                  suppressHydrationWarning
+                >
+                  <option value="default">Featured</option>
+                  <option value="price-low">Price: low to high</option>
+                  <option value="price-high">Price: high to low</option>
+                  <option value="rating">Top rated</option>
+                </select>
+              </label>
+
+              <select
+                value={currentOffer}
+                onChange={(e) => setCurrentOffer(e.target.value)}
+                className={`border rounded-[10px] px-3 py-2 text-xs sm:text-sm outline-none cursor-pointer bg-transparent ${
+                  currentOffer !== "all"
+                    ? "border-[#A71349] text-[#A71349] font-semibold"
+                    : "border-[#EBC9C4] text-[#36130D] hover:bg-[#FAE6E6]"
+                }`}
+                suppressHydrationWarning
+                title="Filter cakes by offers"
+              >
+                <option value="all">All Offers</option>
+                <option value="1kg-half-kg">1kg + 1/2kg Offer</option>
+                <option value="step-2">Step 2 Offer</option>
+              </select>
+
+              {(currentSubCat !== "all" || currentOffer !== "all" || currentSearch || currentSort !== "default") && (
+                <button
+                  type="button"
+                  onClick={resetAll}
+                  className="border border-[#EBC9C4] rounded-[10px] px-3 py-2 text-xs sm:text-sm text-[#36130D] hover:bg-[#FAE6E6] transition-colors cursor-pointer"
+                  suppressHydrationWarning
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+
+            <label className="flex items-center gap-2.5 w-full sm:w-[280px] md:w-[320px] xl:w-[360px] border border-[#EBC9C4] focus-within:border-[#A71349] rounded-[12px] px-3.5 py-2.5 bg-transparent transition-colors shrink-0">
+              <span className="material-symbols-outlined text-[#A71349] text-xl shrink-0">
+                search
+              </span>
+              <input
+                type="search"
+                value={currentSearch}
+                onChange={(e) => setCurrentSearch(e.target.value)}
+                placeholder="Search cakes (e.g. Black Forest, Truffle…)"
+                className="w-full min-w-0 bg-transparent border-0 text-sm text-[#36130D] placeholder-[#75534F] outline-none"
+                suppressHydrationWarning
+              />
+            </label>
+          </div>
         </div>
 
-        {/* Filter Tabs + Sort Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 flex-nowrap sm:flex-wrap py-0.5">
+        {/* Full-Width Category Pills Row */}
+        <div className="w-full">
+          <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 flex-nowrap sm:flex-wrap py-0.5 w-full">
             {categoryPills.map((pill) => {
               const isActive = currentSubCat === pill.subcat;
               return (
@@ -266,50 +313,6 @@ export default function CakesCatalogClient({
                 </button>
               );
             })}
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-            <label className="flex items-center gap-1.5 border border-[#EBC9C4] rounded-[10px] px-3 py-2 text-xs sm:text-sm text-[#36130D] bg-transparent">
-              <span className="text-[#75534F]">Sort:</span>
-              <select
-                value={currentSort}
-                onChange={(e) => setCurrentSort(e.target.value)}
-                className="bg-transparent border-0 font-medium text-[#36130D] outline-none cursor-pointer pr-1"
-                suppressHydrationWarning
-              >
-                <option value="default">Featured</option>
-                <option value="price-low">Price: low to high</option>
-                <option value="price-high">Price: high to low</option>
-                <option value="rating">Top rated</option>
-              </select>
-            </label>
-
-            <select
-              value={currentOffer}
-              onChange={(e) => setCurrentOffer(e.target.value)}
-              className={`border rounded-[10px] px-3 py-2 text-xs sm:text-sm outline-none cursor-pointer bg-transparent ${
-                currentOffer !== "all"
-                  ? "border-[#A71349] text-[#A71349] font-semibold"
-                  : "border-[#EBC9C4] text-[#36130D] hover:bg-[#FAE6E6]"
-              }`}
-              suppressHydrationWarning
-              title="Filter cakes by offers"
-            >
-              <option value="all">All Offers</option>
-              <option value="1kg-half-kg">1kg + 1/2kg Offer</option>
-              <option value="step-2">Step 2 Offer</option>
-            </select>
-
-            {(currentSubCat !== "all" || currentOffer !== "all" || currentSearch || currentSort !== "default") && (
-              <button
-                type="button"
-                onClick={resetAll}
-                className="border border-[#EBC9C4] rounded-[10px] px-3.5 py-2 text-xs sm:text-sm text-[#36130D] hover:bg-[#FAE6E6] transition-colors cursor-pointer"
-                suppressHydrationWarning
-              >
-                Reset
-              </button>
-            )}
           </div>
         </div>
 

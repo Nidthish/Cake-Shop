@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Product } from "@/types";
 import ProductCard from "@/components/products/ProductCard";
 import { HeroBackgroundLayers } from "@/components/home/HeroDecorations";
+import { isInquiryOnlyCategory } from "@/lib/products";
 
 export interface Pill {
   label: string;
@@ -25,6 +26,9 @@ export default function CategoryPageClient({
   const [query, setQuery] = useState("");
   const [activePill, setActivePill] = useState<string>("all");
   const [sort, setSort] = useState<"default" | "price-asc" | "price-desc">("default");
+
+  const isInquiryOnly =
+    products.length > 0 && products.every((p) => isInquiryOnlyCategory(p.category));
 
   // Dynamically compute all subcategory pills:
   // Predefined pills + any distinct subcategories present on products
@@ -182,19 +186,21 @@ export default function CategoryPageClient({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-            <label className="flex items-center gap-1.5 border border-[#EBC9C4] rounded-[10px] px-3 py-2 text-xs sm:text-sm text-[#36130D] bg-transparent">
-              <span className="text-[#75534F]">Sort:</span>
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as typeof sort)}
-                className="bg-transparent border-0 font-medium text-[#36130D] outline-none cursor-pointer pr-1"
-                suppressHydrationWarning
-              >
-                <option value="default">Featured</option>
-                <option value="price-asc">Price: low to high</option>
-                <option value="price-desc">Price: high to low</option>
-              </select>
-            </label>
+            {!isInquiryOnly && (
+              <label className="flex items-center gap-1.5 border border-[#EBC9C4] rounded-[10px] px-3 py-2 text-xs sm:text-sm text-[#36130D] bg-transparent">
+                <span className="text-[#75534F]">Sort:</span>
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as typeof sort)}
+                  className="bg-transparent border-0 font-medium text-[#36130D] outline-none cursor-pointer pr-1"
+                  suppressHydrationWarning
+                >
+                  <option value="default">Featured</option>
+                  <option value="price-asc">Price: low to high</option>
+                  <option value="price-desc">Price: high to low</option>
+                </select>
+              </label>
+            )}
 
             {(activePill !== "all" || query || sort !== "default") && (
               <button

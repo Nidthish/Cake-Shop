@@ -3604,23 +3604,14 @@
     "reviewCount": 48,
     "badge": "Signature 2-Tier",
     "description": "Breathtaking 2-tier wedding cake in sky blue to ivory ombre with cascading yellow jasmine orchids, blush pink peonies, and silhouette Mr & Mrs topper.",
-    "minPrice": 2599,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2599,
-        "originalPrice": 2599,
-        "offer": "Tier Cake Special"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-WED-001",
-    "price": 2599
+    "productCode": "LLP-WED-001"
   },
   {
     "id": "wedding-royal-blush-crown-2tier",
@@ -3634,23 +3625,14 @@
     "reviewCount": 52,
     "badge": "Royal Masterpiece",
     "description": "Majestic blush pink horizontal textured 2-tier wedding cake crowned with a royal rhinestone tiara, custom monogram crest, champagne roses, and edible pearls.",
-    "minPrice": 2899,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2899,
-        "originalPrice": 2899,
-        "offer": "Royal Monogram"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-WED-002",
-    "price": 2899
+    "productCode": "LLP-WED-002"
   },
   {
     "id": "wedding-golden-drip-rose-2tier",
@@ -3664,23 +3646,14 @@
     "reviewCount": 45,
     "badge": "Grand Celebration",
     "description": "Opulent 2-tier wedding cake featuring warm golden mango caramel drip, fresh scarlet red velvet roses, baby's breath, and gold Happy Married Life topper.",
-    "minPrice": 2699,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2699,
-        "originalPrice": 2699,
-        "offer": "Fresh Floral Special"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-WED-003",
-    "price": 2699
+    "productCode": "LLP-WED-003"
   },
   {
     "id": "wedding-pearl-pink-rose-elegance",
@@ -3694,23 +3667,14 @@
     "reviewCount": 39,
     "badge": "Classic Elegance",
     "description": "Timeless pure white handcrafted wedding cake decorated with cascading pastel pink roses, abundant baby's breath blossoms, and scattered edible white pearls.",
-    "minPrice": 1999,
-    "variants": [
-      {
-        "weight": "1.5kg Tall",
-        "price": 1999,
-        "originalPrice": 1999,
-        "offer": "Fresh Floral"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-WED-004",
-    "price": 1999
+    "productCode": "LLP-WED-004"
   },
   {
     "id": "wedding-peach-rose-silhouette",
@@ -3724,23 +3688,14 @@
     "reviewCount": 34,
     "badge": "Modern Romance",
     "description": "Chic modern wedding cake adorned with fresh peach garden roses, starry baby's breath, metallic gold pearls, and romantic bride & groom silhouette.",
-    "minPrice": 2199,
-    "variants": [
-      {
-        "weight": "1.5kg Tall",
-        "price": 2199,
-        "originalPrice": 2199,
-        "offer": "Silhouette Topper"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-WED-005",
-    "price": 2199
+    "productCode": "LLP-WED-005"
   },
   {
     "id": "wedding-crimson-romance-fondant-2tier",
@@ -3754,23 +3709,14 @@
     "reviewCount": 56,
     "badge": "Couture Design",
     "description": "Showstopping 2-tier wedding cake showcasing a romantic couple portrait with dramatic 3D crimson red fondant ruffle gown, velvety red roses, and gold trim.",
-    "minPrice": 3199,
-    "variants": [
-      {
-        "weight": "2.5kg (2-Tier)",
-        "price": 3199,
-        "originalPrice": 3199,
-        "offer": "Couture Ruffle Art"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-WED-006",
-    "price": 3199
+    "productCode": "LLP-WED-006"
   },
   {
     "id": "wedding-lavender-romance-2tier",
@@ -3784,23 +3730,14 @@
     "reviewCount": 41,
     "badge": "Pastel Romance",
     "description": "Enchanting 2-tier wedding cake in soft lavender watercolor wash with glossy drip, silver leaf, fresh pink roses, and bride & groom portrait silhouette.",
-    "minPrice": 2799,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2799,
-        "originalPrice": 2799,
-        "offer": "Stage Ready Special"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-WED-007",
-    "price": 2799
+    "productCode": "LLP-WED-007"
   },
   {
     "id": "wedding-grand-floating-tier-luxury",
@@ -3814,23 +3751,14 @@
     "reviewCount": 60,
     "badge": "Luxury Floating Tier",
     "description": "Spectacular multi-tier showstopper featuring an illuminated acrylic floating spacer tier filled with gold and silver spheres, caramel drip, and fresh peach florals.",
-    "minPrice": 4499,
-    "variants": [
-      {
-        "weight": "3.5kg (Floating Tier)",
-        "price": 4499,
-        "originalPrice": 4499,
-        "offer": "Acrylic Spacer Included"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-WED-008",
-    "price": 4499
+    "productCode": "LLP-WED-008"
   },
   {
     "id": "bday-purple-butterfly-fairy-princess",
@@ -3844,23 +3772,14 @@
     "reviewCount": 44,
     "badge": "Fairy Theme",
     "description": "Magical 2-tier lavender birthday cake with 3D purple butterflies, metallic balloons, golden number 1, and adorable fairy princess topper.",
-    "minPrice": 2299,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2299,
-        "originalPrice": 2299,
-        "offer": "Topper Included"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-001",
-    "price": 2299
+    "productCode": "LLP-FBD-001"
   },
   {
     "id": "bday-teddy-bear-toy-train-3tier",
@@ -3874,23 +3793,14 @@
     "reviewCount": 57,
     "badge": "Grand 3-Tier",
     "description": "Grand 3-tier baby blue milestone cake featuring handcrafted teddy bears, colorful toy train with cargo, fluffy fondant clouds, ladder, and golden crown number 1.",
-    "minPrice": 3499,
-    "variants": [
-      {
-        "weight": "3kg (3-Tier)",
-        "price": 3499,
-        "originalPrice": 3499,
-        "offer": "Full Toy Set"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-002",
-    "price": 3499
+    "productCode": "LLP-FBD-002"
   },
   {
     "id": "bday-divine-peacock-vel-2tier",
@@ -3904,23 +3814,14 @@
     "reviewCount": 49,
     "badge": "Divine Traditional",
     "description": "Traditional divine 2-tier milestone cake with sculpted peacock body and cascading emerald-gold tail feathers, golden Vel, and sacred Tamil alphabet lettering.",
-    "minPrice": 2699,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2699,
-        "originalPrice": 2699,
-        "offer": "Traditional Special"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-003",
-    "price": 2699
+    "productCode": "LLP-FBD-003"
   },
   {
     "id": "bday-royal-prince-crown-3tier",
@@ -3934,23 +3835,14 @@
     "reviewCount": 53,
     "badge": "Royal Prince",
     "description": "Stately 3-tier royal blue and white striped birthday cake with baroque gold ornate crests, quilted pearl patterns, and a magnificent tall golden crown.",
-    "minPrice": 3399,
-    "variants": [
-      {
-        "weight": "3kg (3-Tier)",
-        "price": 3399,
-        "originalPrice": 3399,
-        "offer": "Royal Crown Included"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-004",
-    "price": 3399
+    "productCode": "LLP-FBD-004"
   },
   {
     "id": "bday-jungle-safari-adventure-2tier",
@@ -3964,23 +3856,14 @@
     "reviewCount": 46,
     "badge": "Safari Adventure",
     "description": "Exciting 2-tier jungle theme birthday cake featuring an edible safari jeep with elephant & lion, climbing monkey, giraffe, and zebra figures.",
-    "minPrice": 2599,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2599,
-        "originalPrice": 2599,
-        "offer": "Complete Animal Set"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-005",
-    "price": 2599
+    "productCode": "LLP-FBD-005"
   },
   {
     "id": "bday-baby-shark-underwater-floating-tier",
@@ -3994,23 +3877,14 @@
     "reviewCount": 61,
     "badge": "Underwater Shark",
     "description": "Thrilling 3-tier Baby Shark celebration cake with clear LED-illuminated underwater spacer, edible octopus, scuba diver, and sandy ocean shore base.",
-    "minPrice": 3299,
-    "variants": [
-      {
-        "weight": "3kg (Floating Tier)",
-        "price": 3299,
-        "originalPrice": 3299,
-        "offer": "LED Spacer Included"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-006",
-    "price": 3299
+    "productCode": "LLP-FBD-006"
   },
   {
     "id": "bday-cocomelon-adventure-2tier",
@@ -4024,23 +3898,14 @@
     "reviewCount": 55,
     "badge": "Kids Favorite",
     "description": "Delightful 2-tier Cocomelon celebration cake with JJ figurine, yellow school bus, bright rainbow arch, watermelon TV, and personalized name blocks.",
-    "minPrice": 2599,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2599,
-        "originalPrice": 2599,
-        "offer": "Cocomelon Figures"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-007",
-    "price": 2599
+    "productCode": "LLP-FBD-007"
   },
   {
     "id": "bday-pastel-teddy-hot-air-balloon",
@@ -4054,23 +3919,14 @@
     "reviewCount": 32,
     "badge": "Pastel Cute",
     "description": "Dreamy pastel milestone cake with cute fondant teddy bear riding a colorful hot air balloon among fluffy white clouds and gold stars.",
-    "minPrice": 1899,
-    "variants": [
-      {
-        "weight": "1.5kg Tall",
-        "price": 1899,
-        "originalPrice": 1899,
-        "offer": "Smash Cake Friendly"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-008",
-    "price": 1899
+    "productCode": "LLP-FBD-008"
   },
   {
     "id": "bday-safari-wild-one-lion-2tier",
@@ -4084,23 +3940,14 @@
     "reviewCount": 47,
     "badge": "Wild One Theme",
     "description": "Vibrant 2-tier jungle cake in lush green gradients featuring a cheerful fondant lion cub, baby elephant, giraffe, zebra, and monstera leaves.",
-    "minPrice": 2599,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2599,
-        "originalPrice": 2599,
-        "offer": "Wild One Special"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-009",
-    "price": 2599
+    "productCode": "LLP-FBD-009"
   },
   {
     "id": "bday-rainbow-doll-kitten-2tier",
@@ -4114,23 +3961,14 @@
     "reviewCount": 38,
     "badge": "Princess Doll",
     "description": "Sweet 2-tier white and gold birthday cake with a seated doll in a rainbow ruffle dress, cute kitty cat, colorful fondant balloons, and number 1.",
-    "minPrice": 2499,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2499,
-        "originalPrice": 2499,
-        "offer": "Handcrafted Dolls"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-010",
-    "price": 2499
+    "productCode": "LLP-FBD-010"
   },
   {
     "id": "bday-boss-baby-gentleman-2tier",
@@ -4144,23 +3982,14 @@
     "reviewCount": 35,
     "badge": "Boss Baby",
     "description": "Stylish 2-tier Boss Baby celebration cake in baby blue and navy stripes with fondant necktie, suitcase, sunglasses, and golden number 1.",
-    "minPrice": 2499,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2499,
-        "originalPrice": 2499,
-        "offer": "Theme Accents"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-011",
-    "price": 2499
+    "productCode": "LLP-FBD-011"
   },
   {
     "id": "bday-princess-castle-tiara-2tier",
@@ -4174,23 +4003,14 @@
     "reviewCount": 42,
     "badge": "Princess Royal",
     "description": "Fairytale 2-tier pink and ivory princess cake with royal golden tiara, embossed castle walls, sugar blossoms, and gold bunting.",
-    "minPrice": 2699,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2699,
-        "originalPrice": 2699,
-        "offer": "Golden Tiara"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-012",
-    "price": 2699
+    "productCode": "LLP-FBD-012"
   },
   {
     "id": "bday-twinkle-twinkle-little-star",
@@ -4204,23 +4024,14 @@
     "reviewCount": 28,
     "badge": "Smash Cake",
     "description": "Gentle baby celebration cake with sleeping crescent moon, soft pastel clouds, shimmering gold stars, and milestone number 1.",
-    "minPrice": 1799,
-    "variants": [
-      {
-        "weight": "1.5kg",
-        "price": 1799,
-        "originalPrice": 1799,
-        "offer": "Low Sugar Friendly"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-013",
-    "price": 1799
+    "productCode": "LLP-FBD-013"
   },
   {
     "id": "bday-golden-elephant-balloon-2tier",
@@ -4234,23 +4045,14 @@
     "reviewCount": 39,
     "badge": "Cute Animal",
     "description": "Adorable 2-tier milestone cake with sculpted baby elephant holding golden balloons, soft white clouds, and golden star accents.",
-    "minPrice": 2399,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2399,
-        "originalPrice": 2399,
-        "offer": "Elephant Topper"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-014",
-    "price": 2399
+    "productCode": "LLP-FBD-014"
   },
   {
     "id": "bday-enchanted-butterfly-led-floating-tier",
@@ -4264,23 +4066,14 @@
     "reviewCount": 50,
     "badge": "LED Floating Tier",
     "description": "Breathtaking 2-tier purple fairy celebration cake with illuminated LED transparent cylinder spacer, gold balloons, and flying butterflies.",
-    "minPrice": 3399,
-    "variants": [
-      {
-        "weight": "3kg (Floating Tier)",
-        "price": 3399,
-        "originalPrice": 3399,
-        "offer": "LED Spacer Included"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-015",
-    "price": 3399
+    "productCode": "LLP-FBD-015"
   },
   {
     "id": "bday-birthday-queen-illuminated-floating-tier",
@@ -4294,23 +4087,14 @@
     "reviewCount": 48,
     "badge": "Birthday Queen",
     "description": "Opulent blush celebration cake with clear illuminated spacer tier filled with fairy lights, golden crown, chocolate bars, and gold fan.",
-    "minPrice": 3299,
-    "variants": [
-      {
-        "weight": "3kg (Floating Tier)",
-        "price": 3299,
-        "originalPrice": 3299,
-        "offer": "Fairy Lights Included"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-016",
-    "price": 3299
+    "productCode": "LLP-FBD-016"
   },
   {
     "id": "bday-peppa-pig-sunny-garden-2tier",
@@ -4324,23 +4108,14 @@
     "reviewCount": 37,
     "badge": "Kids Delight",
     "description": "Joyful 2-tier kids cake with handcrafted Peppa Pig and George figures playing in a sunny green garden with rainbow and sunshine.",
-    "minPrice": 2499,
-    "variants": [
-      {
-        "weight": "2kg (2-Tier)",
-        "price": 2499,
-        "originalPrice": 2499,
-        "offer": "Peppa & George Figures"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-017",
-    "price": 2499
+    "productCode": "LLP-FBD-017"
   },
   {
     "id": "bday-cute-dino-jurassic-adventure",
@@ -4354,22 +4129,13 @@
     "reviewCount": 31,
     "badge": "Dino Adventure",
     "description": "Playful pastel dinosaur birthday cake with baby T-Rex and Triceratops figures, green fondant foliage, volcanic rocks, and milestone number 1.",
-    "minPrice": 2199,
-    "variants": [
-      {
-        "weight": "1.5kg",
-        "price": 2199,
-        "originalPrice": 2199,
-        "offer": "Dino Figurines"
-      }
-    ],
+    "variants": [],
     "ingredients": [
       "100% Freshly Baked",
       "Custom Lettering & Toppers Included",
       "Delivered Fresh Across Coimbatore"
     ],
     "egglessAvailable": true,
-    "productCode": "LLP-FBD-018",
-    "price": 2199
+    "productCode": "LLP-FBD-018"
   }
 ]

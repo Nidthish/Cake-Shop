@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { useToast } from '@/components/common/ToastProvider';
+import CakeRequestModal from '@/components/common/CakeRequestModal';
 
 // --- 1. SIGNATURE FLAVOUR DEFINITIONS & COLOR PALETTES (NO PRICES) ---
 export interface FlavourConfig {
@@ -863,6 +865,8 @@ interface LiveCakeCustomizerProps {
 }
 
 export default function LiveCakeCustomizer({ onDesignChange }: LiveCakeCustomizerProps) {
+  const { showToast } = useToast();
+
   // Core Cake State
   const [layers, setLayers] = useState<number>(2);
   const [selectedFlavourId, setSelectedFlavourId] = useState<string>('belgian-chocolate');
@@ -890,6 +894,17 @@ export default function LiveCakeCustomizer({ onDesignChange }: LiveCakeCustomize
 
   // Mobile UI & Modals
   const [mobileTab, setMobileTab] = useState<string>('all');
+
+  // Studio Direct Order State
+  const [orderEggless, setOrderEggless] = useState<boolean>(false);
+  const [orderName, setOrderName] = useState<string>('');
+  const [orderPhone, setOrderPhone] = useState<string>('');
+  const [orderEmail, setOrderEmail] = useState<string>('');
+  const [orderDate, setOrderDate] = useState<string>('');
+  const [orderNotes, setOrderNotes] = useState<string>('');
+  const [submittingOrder, setSubmittingOrder] = useState<boolean>(false);
+  const [studioRequestId, setStudioRequestId] = useState<string | null>(null);
+  const [studioModalMode, setStudioModalMode] = useState<'submitted' | null>(null);
 
   const currentFlavour = useMemo(
     () => FLAVOURS.find((f) => f.id === selectedFlavourId) || FLAVOURS[0],
@@ -1118,8 +1133,8 @@ export default function LiveCakeCustomizer({ onDesignChange }: LiveCakeCustomize
       </header>
 
       <div className="max-w-[1320px] w-full grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
-        {/* ==================== LEFT COLUMN: LIVE CAKE PREVIEW ==================== */}
-        <div className="lg:col-span-6 relative bg-white rounded-[24px] sm:rounded-[28px] border border-[#F0E6DC] shadow-[0_12px_36px_rgba(92,52,32,0.08)] p-2.5 sm:p-4 transition-all">
+        {/* ==================== LEFT COLUMN: LIVE CAKE PREVIEW (STICKY ON DESKTOP) ==================== */}
+        <div className="lg:col-span-6 lg:sticky lg:top-24 lg:self-start relative bg-white rounded-[24px] sm:rounded-[28px] border border-[#F0E6DC] shadow-[0_12px_36px_rgba(92,52,32,0.08)] p-2.5 sm:p-4 transition-all">
           {/* Inner Cream / Night Preview Canvas */}
           <div
             className={`relative w-full h-[340px] xs:h-[380px] sm:h-[420px] lg:h-[470px] rounded-2xl overflow-hidden flex items-center justify-center border transition-colors duration-500 ${
@@ -2062,8 +2077,170 @@ export default function LiveCakeCustomizer({ onDesignChange }: LiveCakeCustomize
               </div>
             </section>
           )}
+
+          {/* ==================== 6. ORDER THIS CUSTOM CAKE ==================== */}
+          <section className="bg-white rounded-2xl border border-[#F0E6DC] p-4 sm:p-5 shadow-[0_4px_20px_rgba(92,52,32,0.03)] space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-[15px] font-bold text-[#5A2720]">
+                  6. Order This Design
+                </h3>
+                <p className="text-[11px] text-[#75534F]">
+                  Name, mobile number, and email are required. We&apos;ll send all updates to your email.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setOrderEggless(false)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
+                    !orderEggless
+                      ? 'bg-[#802348] text-white border-[#802348]'
+                      : 'bg-[#FAF6F0] text-[#5A2720] border-[#E6DBCE]'
+                  }`}
+                >
+                  With Egg
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrderEggless(true)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
+                    orderEggless
+                      ? 'bg-[#802348] text-white border-[#802348]'
+                      : 'bg-[#FAF6F0] text-[#5A2720] border-[#E6DBCE]'
+                  }`}
+                >
+                  Eggless
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-[#FAF6F0] border border-[#EFE5DA] rounded-xl p-2.5 text-[11px] text-[#5A2720] flex flex-wrap gap-x-3 gap-y-1">
+              <span><strong>Layers:</strong> {layers}</span>
+              <span><strong>Weight:</strong> {weight}</span>
+              <span><strong>Flavour:</strong> {currentFlavour.name}</span>
+              <span><strong>Drip:</strong> {DRIP_STYLES.find((d) => d.id === dripStyleId)?.name || 'Signature'}</span>
+              <span><strong>Toppings:</strong> {activeDecorations.length}</span>
+              {cakeMessage.trim() && <span><strong>Message:</strong> &ldquo;{cakeMessage.trim()}&rdquo;</span>}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                value={orderName}
+                onChange={(e) => setOrderName(e.target.value)}
+                placeholder="Your Name *"
+                className="w-full bg-[#FDFBF9] border border-[#E8DEC8] focus:border-[#802348] focus:outline-none rounded-xl px-3 py-2 text-xs font-medium text-[#5A2720] placeholder-[#9C8B84]"
+              />
+              <input
+                type="tel"
+                value={orderPhone}
+                onChange={(e) => setOrderPhone(e.target.value)}
+                placeholder="Mobile Number *"
+                className="w-full bg-[#FDFBF9] border border-[#E8DEC8] focus:border-[#802348] focus:outline-none rounded-xl px-3 py-2 text-xs font-medium text-[#5A2720] placeholder-[#9C8B84]"
+              />
+              <input
+                type="email"
+                value={orderEmail}
+                onChange={(e) => setOrderEmail(e.target.value)}
+                placeholder="Email *"
+                className="w-full bg-[#FDFBF9] border border-[#E8DEC8] focus:border-[#802348] focus:outline-none rounded-xl px-3 py-2 text-xs font-medium text-[#5A2720] placeholder-[#9C8B84]"
+              />
+              <input
+                type="date"
+                value={orderDate}
+                onChange={(e) => setOrderDate(e.target.value)}
+                className="w-full bg-[#FDFBF9] border border-[#E8DEC8] focus:border-[#802348] focus:outline-none rounded-xl px-3 py-2 text-xs font-medium text-[#5A2720]"
+              />
+            </div>
+
+            <input
+              type="text"
+              value={orderNotes}
+              onChange={(e) => setOrderNotes(e.target.value)}
+              placeholder="Delivery address in Trichy or special notes (optional)"
+              className="w-full bg-[#FDFBF9] border border-[#E8DEC8] focus:border-[#802348] focus:outline-none rounded-xl px-3 py-2 text-xs font-medium text-[#5A2720] placeholder-[#9C8B84]"
+            />
+
+            <button
+              type="button"
+              disabled={submittingOrder}
+              onClick={async () => {
+                if (!orderName.trim() || orderName.trim().length < 2) {
+                  showToast('Please enter your name.', 'error');
+                  return;
+                }
+                if (orderPhone.replace(/\D/g, '').length < 10) {
+                  showToast('Please enter a valid 10-digit mobile number.', 'error');
+                  return;
+                }
+                if (!orderEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orderEmail.trim())) {
+                  showToast('Please enter a valid email address.', 'error');
+                  return;
+                }
+                setSubmittingOrder(true);
+                try {
+                  const dripName = DRIP_STYLES.find((d) => d.id === dripStyleId)?.name || dripStyleId;
+                  const decoNames = activeDecorations
+                    .map((id) => DECORATIONS.find((d) => d.id === id)?.name || id)
+                    .join(', ');
+                  const designSummary = [
+                    `Layers: ${layers}`,
+                    `Weight: ${weight}`,
+                    `Glaze Drip: ${dripName}`,
+                    `Stand: ${standStyle}`,
+                    `Toppings: ${decoNames || 'None'}`,
+                    `Inscription: "${cakeMessage.trim() || 'None'}" (${currentFont.name})`,
+                    orderNotes.trim() ? `Notes: ${orderNotes.trim()}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' | ');
+
+                  const res = await fetch('/api/custom-cake-requests', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      customType: 'CUSTOMIZED',
+                      customerName: orderName.trim(),
+                      customerPhone: orderPhone.trim(),
+                      customerEmail: orderEmail.trim(),
+                      cakeName: `3D Studio Custom Cake (${layers} Layer${layers > 1 ? 's' : ''})`,
+                      flavorPreference: currentFlavour.name,
+                      isEggless: orderEggless,
+                      tierOrWeight: `${layers} Layer${layers > 1 ? 's' : ''} • ${weight}`,
+                      requestedDate: orderDate,
+                      description: designSummary,
+                      referenceImageUrl: '/images/celebration_opt/customizecake.png',
+                    }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok || !data.success) {
+                    showToast(data.error || 'Could not submit your design.', 'error');
+                    return;
+                  }
+                  setStudioRequestId(String(data.requestId));
+                  setStudioModalMode('submitted');
+                  showToast('Your custom cake design has been sent to our bakery!', 'success');
+                } catch {
+                  showToast('Network error. Please try again.', 'error');
+                } finally {
+                  setSubmittingOrder(false);
+                }
+              }}
+              className="w-full py-3 px-5 rounded-xl bg-[#A71349] hover:bg-[#86103B] disabled:opacity-60 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-base">shopping_bag</span>
+              <span>{submittingOrder ? 'Submitting Design...' : 'Order This Cake'}</span>
+            </button>
+          </section>
         </div>
       </div>
+
+      <CakeRequestModal
+        mode={studioModalMode}
+        requestId={studioRequestId}
+        onClose={() => setStudioModalMode(null)}
+      />
     </div>
   );
 }

@@ -3,6 +3,9 @@
 import { useState, useMemo } from "react";
 import LiveCakeCustomizer from "./LiveCakeCustomizer";
 import ScrollReveal from "@/components/common/ScrollReveal";
+import { HeroBackgroundLayers } from "@/components/home/HeroDecorations";
+import { useToast } from "@/components/common/ToastProvider";
+import CakeRequestModal from "@/components/common/CakeRequestModal";
 
 const WHATSAPP_NUMBER = "918489324697";
 const PHONE_DISPLAY = "+91 84893 24697";
@@ -90,10 +93,15 @@ export const SHOWCASE_CAKES: ShowcaseCake[] = [
 ];
 
 export default function CustomCakeClient() {
+  const { showToast } = useToast();
   // Photo inspection modal state
   const [inspectCake, setInspectCake] = useState<ShowcaseCake | null>(null);
 
   // Form states matching custom cake requirements
+  const [formCustomerName, setFormCustomerName] = useState<string>("");
+  const [formCustomerPhone, setFormCustomerPhone] = useState<string>("");
+  const [formCustomerEmail, setFormCustomerEmail] = useState<string>("");
+  const [formEggless, setFormEggless] = useState<boolean>(false);
   const [formWeight, setFormWeight] = useState<string>("");
   const [formLayers, setFormLayers] = useState<string>("");
   const [formFlavour, setFormFlavour] = useState<string>("Select a flavour");
@@ -103,6 +111,9 @@ export default function CustomCakeClient() {
   const [formAddress, setFormAddress] = useState<string>("");
   const [referenceFile, setReferenceFile] = useState<File | null>(null);
   const [referencePreview, setReferencePreview] = useState<string | null>(null);
+  const [submittingRequest, setSubmittingRequest] = useState(false);
+  const [requestSuccessId, setRequestSuccessId] = useState<string | null>(null);
+  const [modalMode, setModalMode] = useState<"whatsapp" | "submitted" | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -123,6 +134,62 @@ export default function CustomCakeClient() {
   const handleRemoveFile = () => {
     setReferenceFile(null);
     setReferencePreview(null);
+  };
+
+  const handleSubmitCustomRequest = async () => {
+    if (!formCustomerName.trim() || formCustomerName.trim().length < 2) {
+      showToast("Please enter your name.", "error");
+      return;
+    }
+    if (formCustomerPhone.replace(/\D/g, "").length < 10) {
+      showToast("Please enter a valid 10-digit mobile number.", "error");
+      return;
+    }
+    if (!formCustomerEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formCustomerEmail.trim())) {
+      showToast("Please enter a valid email address.", "error");
+      return;
+    }
+
+    setSubmittingRequest(true);
+    try {
+      const fd = new FormData();
+      fd.append("customType", "CUSTOMIZED");
+      fd.append("customerName", formCustomerName.trim());
+      fd.append("customerPhone", formCustomerPhone.trim());
+      fd.append("customerEmail", formCustomerEmail.trim());
+      fd.append(
+        "flavorPreference",
+        formFlavour && formFlavour !== "Select a flavour" ? formFlavour : "Chef's Choice"
+      );
+      fd.append("isEggless", String(formEggless));
+      const weightLayers = [formWeight.trim(), formLayers.trim()].filter(Boolean).join(" / ");
+      fd.append("tierOrWeight", weightLayers || "Custom");
+      fd.append("cakeName", formPurpose.trim() || "Custom Cake Order");
+      fd.append("description", formDescription.trim());
+      fd.append("requestedDate", formDate);
+      fd.append("addressOrSlot", formAddress.trim() || "Trichy");
+      if (referenceFile) {
+        fd.append("file", referenceFile);
+      }
+
+      const res = await fetch("/api/custom-cake-requests", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.error || "Failed to submit custom cake request.", "error");
+        return;
+      }
+
+      setRequestSuccessId(String(data.requestId));
+      setModalMode("submitted");
+      showToast("Custom cake request sent to our bakery & admin!", "success");
+    } catch {
+      showToast("Network error. Please try again or send via WhatsApp.", "error");
+    } finally {
+      setSubmittingRequest(false);
+    }
   };
 
   // Generate direct WhatsApp link from 8 form values
@@ -146,16 +213,17 @@ export default function CustomCakeClient() {
   }, [formWeight, formLayers, formFlavour, formPurpose, formDescription, formDate, formAddress, referenceFile]);
 
   return (
-    <div className="bg-[#FAF5EE] min-h-screen text-[#1C0D0A] selection:bg-[#802B52] selection:text-white pb-20">
+    <div className="relative overflow-x-clip bg-[#FFF9F6] min-h-screen w-full flex-grow text-[#5A2720] selection:bg-[#802B52] selection:text-white pb-20 -mt-[76px] sm:-mt-[82px] pt-[76px] sm:pt-[82px]">
+      <HeroBackgroundLayers subtle />
       
       {/* ── 1. HEADER & GALLERY SHOWCASE ── */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12 sm:pt-14 sm:pb-20 border-b border-[#E6C184]/30 bg-[#FAF5EE]">
+      <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12 sm:pt-14 sm:pb-20 border-b border-[#E6C184]/30">
         <ScrollReveal>
           <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-2 mb-10 sm:mb-14">
-            <h1 className="font-display font-bold text-3xl sm:text-5xl text-[#1C0D0A] tracking-tight">
+            <h1 className="font-display font-bold text-3xl sm:text-5xl text-[#5A2720] tracking-tight">
               Customized Cakes
             </h1>
-            <p className="text-xs sm:text-sm text-[#5C524E] max-w-lg mx-auto">
+            <p className="text-xs sm:text-sm text-[#75534F] max-w-lg mx-auto">
               Explore our signature creations or design your own bespoke cake online with instant WhatsApp ordering.
             </p>
           </div>
@@ -210,7 +278,7 @@ export default function CustomCakeClient() {
                       </div>
 
                       <div className="absolute bottom-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10">
-                        <span className="inline-flex items-center gap-1.5 bg-[#1C0D0A]/85 text-white text-[11px] font-medium px-3.5 py-1.5 rounded-full backdrop-blur-xs shadow-md">
+                        <span className="inline-flex items-center gap-1.5 bg-[#5A2720]/85 text-white text-[11px] font-medium px-3.5 py-1.5 rounded-full backdrop-blur-xs shadow-md">
                           <span className="material-symbols-outlined text-sm">zoom_in</span>
                           <span>View Full Photo</span>
                         </span>
@@ -230,12 +298,12 @@ export default function CustomCakeClient() {
                         <span className="text-[11px] font-bold uppercase tracking-widest text-[#802B52]">
                           {cake.tagline}
                         </span>
-                        <h3 className="font-display font-bold text-2xl sm:text-3xl lg:text-4xl text-[#1C0D0A] leading-tight">
+                        <h3 className="font-display font-bold text-2xl sm:text-3xl lg:text-4xl text-[#5A2720] leading-tight">
                           {cake.name}
                         </h3>
                       </div>
 
-                      <p className="text-sm sm:text-base text-[#5C524E] leading-relaxed font-normal">
+                      <p className="text-sm sm:text-base text-[#75534F] leading-relaxed font-normal">
                         {cake.description}
                       </p>
 
@@ -248,21 +316,21 @@ export default function CustomCakeClient() {
                           <span className="text-[10px] font-bold uppercase tracking-wider text-[#802B52] block leading-tight">
                             Architecture
                           </span>
-                          <span className="text-xs sm:text-sm font-bold text-[#1C0D0A] block mt-0.5">
+                          <span className="text-xs sm:text-sm font-bold text-[#5A2720] block mt-0.5">
                             {cake.tiers}
                           </span>
                         </div>
                       </div>
 
                       <div className="pt-1 space-y-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#7A6B72] block">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#75534F] block">
                           Handcrafted Techniques
                         </span>
                         <div className="flex flex-wrap gap-2">
                           {cake.highlights.map((h, i) => (
                             <span
                               key={i}
-                              className="text-[11px] bg-white/90 border border-[#E6DBCE] px-3.5 py-1.5 rounded-full text-[#5C524E] font-medium shadow-2xs"
+                              className="text-[11px] bg-white/90 border border-[#E6DBCE] px-3.5 py-1.5 rounded-full text-[#75534F] font-medium shadow-2xs"
                             >
                               {h}
                             </span>
@@ -270,8 +338,8 @@ export default function CustomCakeClient() {
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-[#E6DBCE]/70 text-xs text-[#7A6B72]">
-                        <span className="font-bold text-[#1C0D0A]">Recommended Flavours: </span>
+                      <div className="pt-3 border-t border-[#E6DBCE]/70 text-xs text-[#75534F]">
+                        <span className="font-bold text-[#5A2720]">Recommended Flavours: </span>
                         {cake.flavours.join(" • ")}
                       </div>
                     </div>
@@ -287,10 +355,10 @@ export default function CustomCakeClient() {
       {/* ── 2. CUSTOM CAKE ORDER FORM (COMPACT SINGLE-VIEWPORT FIT MATCHING REFERENCE DESIGN) ── */}
       <section
         id="custom-cake-order-form"
-        className="max-w-4xl mx-auto w-full px-3 sm:px-6 pt-6 sm:pt-10 pb-8 sm:pb-12"
+        className="relative z-10 max-w-4xl mx-auto w-full px-3 sm:px-6 pt-6 sm:pt-10 pb-8 sm:pb-12"
       >
         <ScrollReveal>
-          <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#F0E6DE] p-4 sm:p-6 shadow-lg shadow-[#1C0D0A]/4 space-y-3.5">
+          <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#F0E6DE] p-4 sm:p-6 shadow-lg shadow-[#5A2720]/4 space-y-3.5">
             
             {/* Card Header */}
             <div className="flex items-center justify-between pb-3.5 border-b border-[#F0E6DE]">
@@ -305,7 +373,7 @@ export default function CustomCakeClient() {
                   <h2 className="font-display font-bold text-xl sm:text-2xl text-[#802348] tracking-tight leading-tight">
                     Custom Cake Order
                   </h2>
-                  <p className="text-[11px] sm:text-xs text-[#7A6B72] mt-0.5 leading-tight">
+                  <p className="text-[11px] sm:text-xs text-[#75534F] mt-0.5 leading-tight">
                     Tell us about your dream cake. We&apos;ll review your request and confirm availability &amp; price on WhatsApp.
                   </p>
                 </div>
@@ -339,7 +407,7 @@ export default function CustomCakeClient() {
                       1. Weight
                     </label>
                   </div>
-                  <span className="text-[11px] text-[#7A6B72]">
+                  <span className="text-[11px] text-[#75534F]">
                     Enter the approximate weight of your cake (e.g. 1.5 kg).
                   </span>
                 </div>
@@ -349,7 +417,7 @@ export default function CustomCakeClient() {
                   placeholder="e.g. 1.5 kg"
                   value={formWeight}
                   onChange={(e) => setFormWeight(e.target.value)}
-                  className="w-full bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#1C0D0A] placeholder:text-[#A89D95] outline-none transition"
+                  className="w-full bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#5A2720] placeholder:text-[#A89D95] outline-none transition"
                 />
               </div>
 
@@ -366,7 +434,7 @@ export default function CustomCakeClient() {
                       2. Steps (Layers)
                     </label>
                   </div>
-                  <span className="text-[11px] text-[#7A6B72]">
+                  <span className="text-[11px] text-[#75534F]">
                     Enter the number of layers for your cake.
                   </span>
                 </div>
@@ -376,33 +444,60 @@ export default function CustomCakeClient() {
                   placeholder="e.g. 2"
                   value={formLayers}
                   onChange={(e) => setFormLayers(e.target.value)}
-                  className="w-full bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#1C0D0A] placeholder:text-[#A89D95] outline-none transition"
+                  className="w-full bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#5A2720] placeholder:text-[#A89D95] outline-none transition"
                 />
               </div>
 
-              {/* Field 3: Flavours */}
+              {/* Field 3: Flavours & Egg Preference */}
               <div className="border border-[#EFE5DE] rounded-xl p-3 bg-white flex flex-col justify-between">
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mb-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[#802348] shrink-0">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 10l1.5 10h11L19 10H5zm1-2a3 3 0 016-1 3 3 0 016 1M12 3v2" />
-                      </svg>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[#802348] shrink-0">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 10l1.5 10h11L19 10H5zm1-2a3 3 0 016-1 3 3 0 016 1M12 3v2" />
+                        </svg>
+                      </span>
+                      <label htmlFor="cake-flavour" className="text-xs sm:text-[13px] font-bold text-[#802348] cursor-pointer">
+                        3. Flavours
+                      </label>
+                    </div>
+                    <span className="text-[11px] text-[#75534F]">
+                      Choose flavour &amp; preference.
                     </span>
-                    <label htmlFor="cake-flavour" className="text-xs sm:text-[13px] font-bold text-[#802348] cursor-pointer">
-                      3. Flavours
-                    </label>
                   </div>
-                  <span className="text-[11px] text-[#7A6B72]">
-                    Choose your preferred cake flavour.
-                  </span>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setFormEggless(false)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
+                        !formEggless
+                          ? "bg-[#802348] text-white border-[#802348]"
+                          : "bg-[#FAF7F4] text-[#75534F] border-[#E6DBCE] hover:bg-[#F3EAE0]"
+                      }`}
+                    >
+                      With Egg
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormEggless(true)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
+                        formEggless
+                          ? "bg-[#802348] text-white border-[#802348]"
+                          : "bg-[#FAF7F4] text-[#75534F] border-[#E6DBCE] hover:bg-[#F3EAE0]"
+                      }`}
+                    >
+                      Eggless
+                    </button>
+                  </div>
                 </div>
                 <div className="relative">
                   <select
                     id="cake-flavour"
                     value={formFlavour}
                     onChange={(e) => setFormFlavour(e.target.value)}
-                    className="w-full appearance-none bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#1C0D0A] outline-none transition cursor-pointer pr-8"
+                    className="w-full appearance-none bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#5A2720] outline-none transition cursor-pointer pr-8"
                   >
                     {CAKE_FLAVOUR_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
@@ -410,7 +505,7 @@ export default function CustomCakeClient() {
                       </option>
                     ))}
                   </select>
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#7A6B72]">
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#75534F]">
                     <svg className="w-3.5 h-3.5 fill-none stroke-currentColor" strokeWidth="2" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                     </svg>
@@ -431,7 +526,7 @@ export default function CustomCakeClient() {
                       4. Purpose
                     </label>
                   </div>
-                  <span className="text-[11px] text-[#7A6B72]">
+                  <span className="text-[11px] text-[#75534F]">
                     Tell us the occasion or purpose for the cake.
                   </span>
                 </div>
@@ -441,7 +536,7 @@ export default function CustomCakeClient() {
                   placeholder="e.g. Birthday, Anniversary, Wedding, etc."
                   value={formPurpose}
                   onChange={(e) => setFormPurpose(e.target.value)}
-                  className="w-full bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#1C0D0A] placeholder:text-[#A89D95] outline-none transition"
+                  className="w-full bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#5A2720] placeholder:text-[#A89D95] outline-none transition"
                 />
               </div>
 
@@ -458,7 +553,7 @@ export default function CustomCakeClient() {
                       5. Brief description of the cake
                     </label>
                   </div>
-                  <span className="text-[11px] text-[#7A6B72]">
+                  <span className="text-[11px] text-[#75534F]">
                     Tell us more about your cake design, colours, theme, text on cake, etc.
                   </span>
                 </div>
@@ -468,7 +563,7 @@ export default function CustomCakeClient() {
                   placeholder='e.g. I want a pink and white theme cake with fresh flowers and a "Happy Birthday" text...'
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
-                  className="w-full bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#1C0D0A] placeholder:text-[#A89D95] outline-none transition resize-y"
+                  className="w-full bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#5A2720] placeholder:text-[#A89D95] outline-none transition resize-y"
                 />
               </div>
 
@@ -486,7 +581,7 @@ export default function CustomCakeClient() {
                       6. Date of delivery
                     </label>
                   </div>
-                  <span className="text-[11px] text-[#7A6B72]">
+                  <span className="text-[11px] text-[#75534F]">
                     Select your preferred delivery date.
                   </span>
                 </div>
@@ -495,7 +590,7 @@ export default function CustomCakeClient() {
                   type="date"
                   value={formDate}
                   onChange={(e) => setFormDate(e.target.value)}
-                  className="w-full bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#1C0D0A] outline-none transition"
+                  className="w-full bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#5A2720] outline-none transition"
                 />
               </div>
 
@@ -513,7 +608,7 @@ export default function CustomCakeClient() {
                       7. Address (Only Trichy)
                     </label>
                   </div>
-                  <span className="text-[11px] text-[#7A6B72]">
+                  <span className="text-[11px] text-[#75534F]">
                     Enter your full delivery address in Trichy.
                   </span>
                 </div>
@@ -523,7 +618,7 @@ export default function CustomCakeClient() {
                   placeholder="Enter your full address in Trichy"
                   value={formAddress}
                   onChange={(e) => setFormAddress(e.target.value)}
-                  className="w-full bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#1C0D0A] placeholder:text-[#A89D95] outline-none transition"
+                  className="w-full bg-[#FAF7F4] border border-[#EBE0D7] focus:border-[#802348] focus:bg-white focus:ring-1 focus:ring-[#802348] rounded-lg px-3 py-2 text-xs sm:text-[13px] text-[#5A2720] placeholder:text-[#A89D95] outline-none transition"
                 />
               </div>
 
@@ -542,7 +637,7 @@ export default function CustomCakeClient() {
                       8. Image of the reference cake
                     </label>
                   </div>
-                  <span className="text-[11px] text-[#7A6B72]">
+                  <span className="text-[11px] text-[#75534F]">
                     Upload a reference image of the cake you like (optional).
                   </span>
                 </div>
@@ -563,7 +658,7 @@ export default function CustomCakeClient() {
                       <span className="text-xs font-bold text-[#802348] block">
                         Upload reference cake image
                       </span>
-                      <span className="text-[10px] text-[#7A6B72] block">
+                      <span className="text-[10px] text-[#75534F] block">
                         JPG, PNG up to 5 MB
                       </span>
                     </div>
@@ -586,10 +681,10 @@ export default function CustomCakeClient() {
                         />
                       )}
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-[#1C0D0A] truncate">
+                        <p className="text-xs font-bold text-[#5A2720] truncate">
                           {referenceFile.name}
                         </p>
-                        <p className="text-[10px] text-[#7A6B72]">
+                        <p className="text-[10px] text-[#75534F]">
                           {(referenceFile.size / 1024).toFixed(1)} KB • Reference image attached
                         </p>
                       </div>
@@ -607,19 +702,70 @@ export default function CustomCakeClient() {
 
             </div>
 
-            {/* Action Buttons (Side-by-side with rounded-xl like reference) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+            {/* Customer Contact Row for Direct Bakery Submission */}
+            <div className="border border-[#EFE5DE] rounded-xl p-3 bg-[#FAF7F4]/70 space-y-2.5">
+              <div>
+                <span className="text-xs sm:text-[13px] font-bold text-[#802348] block">
+                  9. Your Contact Details
+                </span>
+                <span className="text-[11px] text-[#75534F]">
+                  Name, mobile number, and email are required. Every status update (approval, new budget quote, or cancellation) will be sent to your email.
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input
+                  type="text"
+                  value={formCustomerName}
+                  onChange={(e) => setFormCustomerName(e.target.value)}
+                  placeholder="Your Name *"
+                  className="w-full px-3 py-2 border border-[#EBE0D7] focus:border-[#802348] rounded-lg bg-white text-xs text-[#5A2720] placeholder-[#9C8B84] outline-none"
+                />
+                <input
+                  type="tel"
+                  value={formCustomerPhone}
+                  onChange={(e) => setFormCustomerPhone(e.target.value)}
+                  placeholder="Phone / WhatsApp *"
+                  className="w-full px-3 py-2 border border-[#EBE0D7] focus:border-[#802348] rounded-lg bg-white text-xs text-[#5A2720] placeholder-[#9C8B84] outline-none"
+                />
+                <input
+                  type="email"
+                  required
+                  value={formCustomerEmail}
+                  onChange={(e) => setFormCustomerEmail(e.target.value)}
+                  placeholder="Email *"
+                  className="w-full px-3 py-2 border border-[#EBE0D7] focus:border-[#802348] rounded-lg bg-white text-xs text-[#5A2720] placeholder-[#9C8B84] outline-none"
+                />
+              </div>
+            </div>
+
+            {requestSuccessId && (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl px-4 py-3 text-xs sm:text-sm font-medium">
+                Request <strong>#{requestSuccessId}</strong> submitted! Your custom cake details and reference photo have been sent to our bakery team and emailed to trichylollipop@gmail.com.
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleSubmitCustomRequest}
+                disabled={submittingRequest}
+                className="bg-[#A71349] hover:bg-[#86103B] disabled:opacity-60 text-white py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs hover:shadow-md transition-all cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base">send</span>
+                <span>{submittingRequest ? "Submitting..." : "Submit to Bakery"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setModalMode("whatsapp")}
                 className="bg-[#802348] hover:bg-[#681c3a] text-white py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs hover:shadow-md transition-all active:scale-[0.99] cursor-pointer"
               >
                 <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24">
                   <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.771-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.275.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z" />
                 </svg>
                 <span>Send Cake Request on WhatsApp →</span>
-              </a>
+              </button>
 
               <a
                 href={`tel:${WHATSAPP_NUMBER}`}
@@ -639,24 +785,24 @@ export default function CustomCakeClient() {
       {/* ── 3. LIVE ATELIER CAKE STUDIO ("MAKE YOUR OWN CAKE") ── */}
       <section
         id="cake-customizer-section"
-        className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-8 sm:py-14 border-t border-[#E6C184]/30"
+        className="relative z-10 max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-8 sm:py-14 border-t border-[#E6C184]/30"
       >
         <ScrollReveal>
           <div className="text-center max-w-xl mx-auto mb-6 sm:mb-8 space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-widest text-[#802B52]">
               Online Atelier Studio
             </span>
-            <h2 className="font-display font-bold text-2xl sm:text-4xl text-[#1C0D0A]">
+            <h2 className="font-display font-bold text-2xl sm:text-4xl text-[#5A2720]">
               Design Your Cake
             </h2>
-            <p className="text-xs sm:text-sm text-[#5C524E]">
+            <p className="text-xs sm:text-sm text-[#75534F]">
               Customize tiers, flavours, glaze drips, toppings &amp; inscription. Watch your cake update live in 3D!
             </p>
           </div>
 
           {/* Live Vector Animated Studio Component */}
-          <LiveCakeCustomizer />
         </ScrollReveal>
+          <LiveCakeCustomizer />
       </section>
 
       {/* Full Photo Inspection Modal for Showcase Cakes */}
@@ -691,29 +837,29 @@ export default function CustomCakeClient() {
                   <span className="text-[10px] font-bold uppercase tracking-widest text-[#802B52]">
                     {inspectCake.category}
                   </span>
-                  <h3 className="font-display font-bold text-2xl text-[#1C0D0A] leading-tight">
+                  <h3 className="font-display font-bold text-2xl text-[#5A2720] leading-tight">
                     {inspectCake.name}
                   </h3>
-                  <p className="text-xs text-[#5C524E] leading-relaxed">
+                  <p className="text-xs text-[#75534F] leading-relaxed">
                     {inspectCake.description}
                   </p>
                   <div className="pt-3 border-t border-[#E6DBCE] space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#7A6B72] block">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#75534F] block">
                       Architecture
                     </span>
-                    <span className="text-xs font-semibold text-[#1C0D0A]">
+                    <span className="text-xs font-semibold text-[#5A2720]">
                       {inspectCake.tiers}
                     </span>
                   </div>
                   <div className="pt-2 space-y-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#7A6B72] block">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#75534F] block">
                       Handcrafted Highlights
                     </span>
                     <div className="flex flex-wrap gap-1.5">
                       {inspectCake.highlights.map((h, i) => (
                         <span
                           key={i}
-                          className="text-[11px] bg-[#FAF8F5] border border-[#E6DBCE] px-2.5 py-0.5 rounded-full text-[#5C524E] font-medium"
+                          className="text-[11px] bg-[#FAF8F5] border border-[#E6DBCE] px-2.5 py-0.5 rounded-full text-[#75534F] font-medium"
                         >
                           {h}
                         </span>
@@ -725,7 +871,7 @@ export default function CustomCakeClient() {
                 <div className="pt-4 border-t border-[#E6DBCE]">
                   <button
                     onClick={() => setInspectCake(null)}
-                    className="w-full py-2.5 rounded-xl border border-[#E6DBCE] text-xs font-bold uppercase tracking-wider text-[#5C524E] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
+                    className="w-full py-2.5 rounded-xl border border-[#E6DBCE] text-xs font-bold uppercase tracking-wider text-[#75534F] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
                   >
                     Close Preview
                   </button>
@@ -736,6 +882,12 @@ export default function CustomCakeClient() {
         </div>
       )}
 
+      <CakeRequestModal
+        mode={modalMode}
+        requestId={requestSuccessId}
+        whatsappUrl={whatsappUrl}
+        onClose={() => setModalMode(null)}
+      />
     </div>
   );
 }

@@ -68,6 +68,7 @@ export async function GET(
       : (isBento ? false : isCake);
 
     const cleanSubCategory = (product.category.name || "").replace(/\s*\([^)]*\)$/, "");
+    const isInquiryOnly = mainCategory === "first-birthday" || mainCategory === "wedding-cakes";
 
     return NextResponse.json({
       success: true,
@@ -86,18 +87,21 @@ export async function GET(
         reviewCount: product.reviewCount,
         productType: product.productType,
         isActive: product.isActive,
+        isInquiryOnly,
         egglessAvailable,
-        variants: product.variants.map((v) => ({
-          id: v.id.toString(),
-          name: v.name,
-          price: Number(v.price),
-          weightValue: Number(v.weightValue),
-          weightUnit: v.weightUnit,
-          isEggless: v.isEggless,
-          isAvailable: v.isAvailable,
-          serves: v.serves,
-          offer: v.offer || "",
-        })),
+        variants: isInquiryOnly
+          ? []
+          : product.variants.map((v) => ({
+              id: v.id.toString(),
+              name: v.name,
+              price: Number(v.price),
+              weightValue: Number(v.weightValue),
+              weightUnit: v.weightUnit,
+              isEggless: v.isEggless,
+              isAvailable: v.isAvailable,
+              serves: v.serves,
+              offer: v.offer || "",
+            })),
       },
     });
   } catch (error: any) {
@@ -276,8 +280,31 @@ export async function PUT(
       },
     });
 
-    // Update variants if provided
-    if (Array.isArray(variants) && variants.length > 0) {
+    const isInquiryOnly =
+      effectiveCatSlug === "first-birthday" ||
+      effectiveCatSlug === "wedding-cakes" ||
+      effectiveCatSlug.includes("1st") ||
+      effectiveCatSlug.includes("first") ||
+      effectiveCatSlug.includes("wedding");
+
+    // Update variants if provided, or clear variants for inquiry-only cakes
+    if (isInquiryOnly) {
+      await prisma.productOffer.deleteMany({ where: { productId } });
+      const existingVariants = await prisma.productVariant.findMany({
+        where: { productId },
+        include: { _count: { select: { orderItems: true } } },
+      });
+      for (const ev of existingVariants) {
+        if (ev._count.orderItems === 0) {
+          await prisma.productVariant.delete({ where: { id: ev.id } });
+        } else {
+          await prisma.productVariant.update({
+            where: { id: ev.id },
+            data: { price: 0, isAvailable: false },
+          });
+        }
+      }
+    } else if (Array.isArray(variants) && variants.length > 0) {
       // 1. Delete existing offers first to prevent Foreign Key constraint violation
       await prisma.productOffer.deleteMany({
         where: { productId },

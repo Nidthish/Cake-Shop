@@ -114,7 +114,7 @@ export default function Navbar() {
         <div className="pointer-events-auto max-w-[1380px] mx-auto bg-white/80 backdrop-blur-xl shadow-[0_12px_32px_-8px_rgba(158,16,63,0.18),0_4px_12px_-2px_rgba(90,39,32,0.08)] rounded-2xl sm:rounded-full border border-[#F5D6E4] px-3 sm:px-6 lg:px-7 py-2 sm:py-3 flex items-center justify-between gap-1.5 sm:gap-4 transition-all duration-300">
           <Link
             href="/"
-            className="relative flex items-center gap-0.5 sm:gap-1 group min-w-0 focus:outline-none"
+            className="relative flex items-center gap-0.5 sm:gap-1 group shrink-0 focus:outline-none"
           >
             {/* Animated Cherry/Berry accent perched top-left of 'L' */}
             <svg
@@ -126,7 +126,7 @@ export default function Navbar() {
               <circle cx="15" cy="12" r="5" fill="#FF7EB3" />
               <path d="M10 7.5C11 4 14 3 16 4" stroke="#4D8B31" strokeWidth="2.2" strokeLinecap="round" fill="none" />
             </svg>
-            <span className="font-display font-semibold text-[15px] min-[375px]:text-base sm:text-xl text-[#5A2720] tracking-tight leading-none group-hover:text-[#EB3A7E] transition-colors whitespace-nowrap truncate">
+            <span className="font-display font-semibold text-[14px] min-[375px]:text-[15px] sm:text-lg xl:text-xl text-[#5A2720] tracking-tight leading-none group-hover:text-[#EB3A7E] transition-colors whitespace-nowrap">
               Lollipop Cake Shop
             </span>
             {/* Animated Heart top-right of 'Shop' */}
@@ -135,7 +135,7 @@ export default function Navbar() {
             </span>
           </Link>
 
-          <nav aria-label="Main Navigation" className="hidden lg:flex items-center gap-1.5 xl:gap-2.5 text-[12px] xl:text-[13px] uppercase tracking-wider font-semibold whitespace-nowrap">
+          <nav aria-label="Main Navigation" className="hidden lg:flex items-center gap-0.5 xl:gap-2 text-[11px] xl:text-[12.5px] uppercase tracking-wider font-semibold whitespace-nowrap">
             {NAV_LINKS.map((l) => {
               const isActive =
                 l.href === "/"
@@ -145,7 +145,7 @@ export default function Navbar() {
                 <Link
                   key={l.href}
                   href={l.href}
-                  className={`relative px-2.5 py-1.5 rounded-full flex items-center gap-1 transition-all duration-200 whitespace-nowrap focus:outline-none ${isActive
+                  className={`relative px-2 xl:px-2.5 py-1.5 rounded-full flex items-center gap-1 transition-all duration-200 whitespace-nowrap focus:outline-none ${isActive
                       ? "bg-[#EB3A7E]/12 text-[#EB3A7E] shadow-2xs"
                       : "text-[#5A2720] hover:text-[#EB3A7E] hover:bg-white/60"
                     }`}

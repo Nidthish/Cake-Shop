@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getDbProducts, getProductsByCategory } from "@/lib/products";
 import HomeCategoryCard from "@/components/home/HomeCategoryCard";
+import CelebrationCardLink from "@/components/home/CelebrationCardLink";
 import ScrollReveal from "@/components/common/ScrollReveal";
 import {
   BurstDashes,
@@ -209,6 +210,7 @@ export default async function HomePage() {
   return (
     <div className="relative overflow-x-clip min-h-screen bg-[#FFF8F3]">
       <HeroBackgroundLayers />
+      <div className="relative z-10">
       {/* ───────────────────────────────────────────────────────────────
          1. HERO SECTION
          ─────────────────────────────────────────────────────────────── */}
@@ -414,7 +416,7 @@ export default async function HomePage() {
 
           <div className="flex sm:grid overflow-x-auto sm:overflow-visible no-scrollbar scrollbar-none scroll-touch snap-x snap-mandatory sm:snap-none -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-7 lg:gap-8 xl:gap-9 pt-6 pb-8 scroll-pl-4 sm:scroll-pl-0 overscroll-x-contain">
             {OCCASIONS.map((occ) => (
-              <Link
+              <CelebrationCardLink
                 key={occ.id}
                 href={occ.href}
                 className="celebration-3d-wrap group relative min-h-[310px] h-[310px] w-[80vw] xs:w-[290px] max-w-[310px] min-w-[250px] sm:w-auto sm:max-w-none sm:min-w-0 shrink-0 sm:shrink snap-start block"
@@ -519,7 +521,7 @@ export default async function HomePage() {
                     loading="eager"
                   />
                 </div>
-              </Link>
+              </CelebrationCardLink>
             ))}
             {/* Trailing spacer to ensure clean right padding on mobile swipe */}
             <div className="sm:hidden shrink-0 w-1 pointer-events-none" aria-hidden="true" />
@@ -530,7 +532,7 @@ export default async function HomePage() {
       {/* ───────────────────────────────────────────────────────────────
          5. ALL VARIETIES DYNAMIC CATEGORY SHOWCASE
          ─────────────────────────────────────────────────────────────── */}
-      <section className="relative z-10 py-10 sm:py-14 bg-[#FDECE4]/70 space-y-10 sm:space-y-14">
+      <section className="relative z-10 py-10 sm:py-14 bg-[#FDECE4]/35 space-y-10 sm:space-y-14">
         {CATEGORY_SHOWCASES.map((sec) => {
           // Retrieve catalog items for each category section
           // Mobile displays up to 8 items in a smooth horizontal scroll; desktop cleanly shows the first 4 in a grid
@@ -617,7 +619,7 @@ export default async function HomePage() {
                 {items.map((prod, idx) => (
                   <div
                     key={`${sec.id}-${prod.id}-${idx}`}
-                    className={`shrink-0 sm:shrink w-[74vw] xs:w-[265px] max-w-[285px] min-w-[250px] sm:w-auto sm:max-w-none sm:min-w-0 snap-start flex flex-col h-auto ${
+                    className={`shrink-0 sm:shrink w-[62vw] xs:w-[225px] max-w-[240px] min-w-[210px] sm:w-auto sm:max-w-none sm:min-w-0 snap-start flex flex-col h-auto ${
                       idx >= 4 ? "sm:hidden" : ""
                     }`}
                   >
@@ -713,6 +715,7 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      </div>
     </div>
   );
 }

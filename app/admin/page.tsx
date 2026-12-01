@@ -310,8 +310,41 @@ export default function AdminPage() {
   const [loggingIn, setLoggingIn] = useState<boolean>(false);
 
   // Navigation & Data State
-  const [activeTab, setActiveTab] = useState<"sales" | "products" | "orders" | "users">("sales");
+  const [activeTab, setActiveTab] = useState<"sales" | "products" | "orders" | "custom-cakes" | "users">("orders");
   const [products, setProducts] = useState<ProductAdmin[]>([]);
+
+  // Custom Cake / 1st Birthday / Wedding Requests State
+  const [customRequests, setCustomRequests] = useState<
+    Array<{
+      id: string;
+      customerName: string;
+      customerPhone: string;
+      customerEmail: string;
+      customType: string;
+      flavorPreference: string;
+      isEggless: boolean;
+      tierOrWeight: string;
+      description: string;
+      referenceImageUrl: string;
+      cakeMessage: string;
+      requestedDate: string;
+      requestedTimeSlot: string;
+      status: string;
+      quotedPrice: number | null;
+      adminNotes: string;
+      createdAt: string;
+    }>
+  >([]);
+  const [customRequestsLoading, setCustomRequestsLoading] = useState<boolean>(false);
+  const [customRequestTypeFilter, setCustomRequestTypeFilter] = useState<
+    "ALL" | "FIRST_BIRTHDAY" | "WEDDING" | "CUSTOMIZED"
+  >("ALL");
+  const [selectedCustomRequest, setSelectedCustomRequest] = useState<
+    (typeof customRequests)[number] | null
+  >(null);
+  const [modalCustomBudget, setModalCustomBudget] = useState<string>("");
+  const [modalCustomNotes, setModalCustomNotes] = useState<string>("");
+  const [savingCustomAction, setSavingCustomAction] = useState<boolean>(false);
 
   // Orders State (Default: Today's Orders with On-Demand DB Search)
   const [orders, setOrders] = useState<OrderAdmin[]>([]);
@@ -489,8 +522,89 @@ export default function AdminPage() {
       fetchOrders("today", ""),
       fetchSalesOrders("today"),
       fetchAdminUsers(),
+      fetchCustomRequests(),
     ]);
     setLoading(false);
+  }
+
+  async function fetchCustomRequests() {
+    setCustomRequestsLoading(true);
+    try {
+      const res = await fetch("/api/admin/custom-cake-requests");
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.requests)) {
+          setCustomRequests(data.requests);
+        }
+      }
+    } catch (err) {
+      console.warn("Failed to fetch custom cake requests:", err);
+    } finally {
+      setCustomRequestsLoading(false);
+    }
+  }
+
+  function openCustomRequestModal(reqItem: (typeof customRequests)[number]) {
+    setSelectedCustomRequest(reqItem);
+    setModalCustomBudget(reqItem.quotedPrice !== null ? String(reqItem.quotedPrice) : "");
+    setModalCustomNotes(reqItem.adminNotes || "");
+  }
+
+  async function handleCustomRequestAction(
+    newStatus: "CONFIRMED" | "QUOTED" | "CANCELLED"
+  ) {
+    if (!selectedCustomRequest) return;
+    const id = selectedCustomRequest.id;
+    const parsedBudget = modalCustomBudget.trim() ? Number(modalCustomBudget.trim()) : null;
+
+    if (newStatus === "QUOTED" && (parsedBudget === null || isNaN(parsedBudget) || parsedBudget <= 0)) {
+      alert("Please enter a valid new budget amount in ₹ before reassigning.");
+      return;
+    }
+
+    setSavingCustomAction(true);
+    try {
+      const res = await fetch(`/api/admin/custom-cake-requests/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: newStatus,
+          quotedPrice: parsedBudget,
+          adminNotes: modalCustomNotes.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        alert(data.error || "Failed to update request.");
+        return;
+      }
+
+      setCustomRequests((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                status: newStatus,
+                quotedPrice: parsedBudget,
+                adminNotes: modalCustomNotes.trim(),
+              }
+            : r
+        )
+      );
+      const actionLabel =
+        newStatus === "CONFIRMED"
+          ? "Approved"
+          : newStatus === "QUOTED"
+          ? `Reassigned Budget (₹${parsedBudget})`
+          : "Rejected";
+      setAlertMessage(`Cake request #${id} — ${actionLabel}.`);
+      setSelectedCustomRequest(null);
+    } catch (err) {
+      console.warn("Failed to update custom cake request:", err);
+      alert("Network error while updating request.");
+    } finally {
+      setSavingCustomAction(false);
+    }
   }
 
   async function fetchProducts() {
@@ -673,6 +787,28 @@ export default function AdminPage() {
   }
 
   // Delete a single admin or rider user
+  async function handleChangeUserRole(userId: string, newRole: string) {
+    if (adminUser?.role !== "SUPERADMIN") return;
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, role: newRole }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        alert(data.error || "Failed to update role.");
+        return;
+      }
+      setAdminUsersList((prev) =>
+        prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u))
+      );
+      setAlertMessage(data.message || `Updated role to ${newRole}.`);
+    } catch (err: any) {
+      alert("Error updating role: " + (err?.message || "Network error"));
+    }
+  }
+
   async function handleDeleteUser(userId: string, name: string) {
     if (!window.confirm(`Are you sure you want to permanently delete user "${name}"? This will terminate all active sessions.`)) return;
 
@@ -1310,13 +1446,16 @@ export default function AdminPage() {
     setSaving(true);
     try {
       const isCakeCategory = ["cakes", "bento-cake", "wedding-cakes", "first-birthday", "custom-cake"].includes(categorySlug);
+      const isInquiryOnly = categorySlug === "first-birthday" || categorySlug === "wedding-cakes";
       const finalEgglessAvailable = isCakeCategory ? egglessAvailable : false;
 
-      const updatedVariants = variants.map((v) => ({
-        ...v,
-        offer: isCakeCategory ? (v.offer || "").trim() : undefined,
-        isOffer1kgFree: false,
-      }));
+      const updatedVariants = isInquiryOnly
+        ? []
+        : variants.map((v) => ({
+            ...v,
+            offer: isCakeCategory ? (v.offer || "").trim() : undefined,
+            isOffer1kgFree: false,
+          }));
 
       const productId = editingProduct ? editingProduct.id : String(Date.now());
       const slug = editingProduct
@@ -1659,6 +1798,26 @@ export default function AdminPage() {
         {/* Admin Dashboard Tabs */}
         <div className="flex border-b border-[#E6DBCE] space-x-1 sm:space-x-3 overflow-x-auto scrollbar-none no-scrollbar -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
           <button
+            onClick={() => setActiveTab("orders")}
+            className={`py-2.5 sm:py-3 px-3 sm:px-5 font-bold text-xs sm:text-sm border-b-2 transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${activeTab === "orders"
+                ? "border-[#802B52] text-[#802B52] bg-[#FAF5EE]"
+                : "border-transparent text-[#7A6B72] hover:text-[#2D2327]"
+              }`}
+          >
+            <span className="inline">Orders ({orders.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("custom-cakes")}
+            className={`py-2.5 sm:py-3 px-3 sm:px-5 font-bold text-xs sm:text-sm border-b-2 transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${activeTab === "custom-cakes"
+                ? "border-[#802B52] text-[#802B52] bg-[#FAF5EE]"
+                : "border-transparent text-[#7A6B72] hover:text-[#2D2327]"
+              }`}
+          >
+            <span className="inline">Customized Cakes ({customRequests.length})</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab("sales")}
             className={`py-2.5 sm:py-3 px-3 sm:px-5 font-bold text-xs sm:text-sm border-b-2 transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${activeTab === "sales"
                 ? "border-[#802B52] text-[#802B52] bg-[#FAF5EE]"
@@ -1676,16 +1835,6 @@ export default function AdminPage() {
               }`}
           >
             <span className="inline">Products ({products.length})</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("orders")}
-            className={`py-2.5 sm:py-3 px-3 sm:px-5 font-bold text-xs sm:text-sm border-b-2 transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${activeTab === "orders"
-                ? "border-[#802B52] text-[#802B52] bg-[#FAF5EE]"
-                : "border-transparent text-[#7A6B72] hover:text-[#2D2327]"
-              }`}
-          >
-            <span className="inline">Orders ({orders.length})</span>
           </button>
 
           {adminUser?.role === "SUPERADMIN" && (
@@ -1752,9 +1901,9 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {/* Sales Stat Cards Grid (5 boxes: 1. Total & Delivered Orders, 2. Cash on Delivery, 3. GPay, 4. Razorpay Tax, 5. Total Amount) */}
+            {/* Sales Stat Cards Grid */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-              {/* Box 1: Total & Delivered Orders */}
+              {/* Box 1: Total Orders */}
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E6DBCE] shadow-sm hover:shadow-md hover:border-[#802B52]/30 transition-all space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#7A6B72]">
@@ -1763,17 +1912,10 @@ export default function AdminPage() {
                   <span className="material-symbols-outlined text-base text-[#7A6B72]">inventory_2</span>
                 </div>
                 <div className="text-xl sm:text-3xl font-extrabold text-[#2A082C]">
-                  {salesStats.totalOrdersCount} <span className="text-xs sm:text-sm font-normal text-gray-500">Orders</span>
+                  {salesStats.totalOrdersCount}
                 </div>
-                <div className="pt-1.5 border-t border-[#E6DBCE]/60 flex flex-wrap items-center gap-1 text-[10px] sm:text-[11px] font-bold">
-                  <span className="text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                    ✓ {salesStats.deliveredCount} Delivered
-                  </span>
-                  {salesStats.pendingDeliveryCount > 0 && (
-                    <span className="text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 font-semibold">
-                      {salesStats.pendingDeliveryCount} In Delivery
-                    </span>
-                  )}
+                <div className="text-[11px] text-[#7A6B72] font-medium">
+                  Delivered: {salesStats.deliveredCount} · Pending: {salesStats.pendingDeliveryCount}
                 </div>
               </div>
 
@@ -1788,25 +1930,19 @@ export default function AdminPage() {
                 <div className="text-xl sm:text-3xl font-extrabold text-[#962854] truncate">
                   ₹{salesStats.codAmount.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                 </div>
-                <p className="text-[10px] sm:text-[11px] text-amber-800 font-semibold bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-200 truncate">
-                  {salesStats.codCount} COD Orders
-                </p>
               </div>
 
-              {/* Box 3: GPay */}
+              {/* Box 3: Online Payment */}
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E6DBCE] shadow-sm hover:shadow-md hover:border-[#802B52]/30 transition-all space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#7A6B72]">
-                    GPay
+                    Online Payment
                   </span>
                   <span className="material-symbols-outlined text-base text-[#7A6B72]">phone_iphone</span>
                 </div>
                 <div className="text-xl sm:text-3xl font-extrabold text-indigo-700 truncate">
                   ₹{salesStats.gpayAmount.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                 </div>
-                <p className="text-[10px] sm:text-[11px] text-indigo-700 font-semibold bg-indigo-50 px-2 py-0.5 rounded-md inline-block border border-indigo-200 truncate">
-                  {salesStats.gpayCount} Online Paid
-                </p>
               </div>
 
               {/* Box 4: Razorpay Tax */}
@@ -1820,9 +1956,6 @@ export default function AdminPage() {
                 <div className="text-xl sm:text-3xl font-extrabold text-[#802B52] truncate">
                   ₹{salesStats.razorpayTax.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                 </div>
-                <p className="text-[10px] sm:text-[11px] text-[#802B52] font-semibold bg-[#FAF0F2] px-2 py-0.5 rounded-md inline-block border border-[#802B52]/20 truncate">
-                  GST on Online Orders
-                </p>
               </div>
 
               {/* Box 5: Total Amount */}
@@ -1836,9 +1969,6 @@ export default function AdminPage() {
                 <div className="text-xl sm:text-3xl font-extrabold text-[#802B52] truncate">
                   ₹{salesStats.totalAmount.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                 </div>
-                <p className="text-[10px] sm:text-[11px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded-md inline-block border border-emerald-200 truncate">
-                  ✓ Net Sales Volume
-                </p>
               </div>
             </div>
 
@@ -2060,17 +2190,25 @@ export default function AdminPage() {
 
                       {/* Variants & Prices Chips */}
                       <div className="bg-[#FAF5EE]/50 border border-[#E6DBCE]/60 rounded-xl p-2.5">
-                        <p className="text-[10px] uppercase font-bold text-[#7A6B72] tracking-wider mb-1.5">Variants &amp; Pricing</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {(p.variants || []).map((v, i) => (
-                            <span
-                              key={i}
-                              className="bg-white border border-[#E6DBCE] text-[#2D2327] font-semibold px-2 py-0.5 rounded-lg text-[11px] shadow-2xs"
-                            >
-                              {v.name}: <strong className="text-[#802B52]">₹{v.price}</strong>
-                            </span>
-                          ))}
-                        </div>
+                        <p className="text-[10px] uppercase font-bold text-[#7A6B72] tracking-wider mb-1.5">
+                          {p.category === "first-birthday" || p.category === "wedding-cakes" ? "Order Mode" : "Variants & Pricing"}
+                        </p>
+                        {p.category === "first-birthday" || p.category === "wedding-cakes" ? (
+                          <span className="inline-block bg-[#FFF0F5] border border-[#EBC9C4] text-[#802B52] font-semibold px-2.5 py-1 rounded-lg text-[11px]">
+                            Inquiry / Custom Quote (No Fixed Price)
+                          </span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {(p.variants || []).map((v, i) => (
+                              <span
+                                key={i}
+                                className="bg-white border border-[#E6DBCE] text-[#2D2327] font-semibold px-2 py-0.5 rounded-lg text-[11px] shadow-2xs"
+                              >
+                                {v.name}: <strong className="text-[#802B52]">₹{v.price}</strong>
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       {/* Card Footer Actions */}
@@ -2147,11 +2285,17 @@ export default function AdminPage() {
                             )}
                           </td>
                           <td className="py-4 px-4">
-                            {(p.variants || []).map((v, i) => (
-                              <span key={i} className="inline-block bg-[#FAF5EE] border border-[#E6DBCE] text-[#2D2327] font-semibold px-2 py-0.5 rounded text-[11px] mr-1.5 mb-1">
-                                {v.name}: ₹{v.price}
+                            {p.category === "first-birthday" || p.category === "wedding-cakes" ? (
+                              <span className="inline-block bg-[#FFF0F5] border border-[#EBC9C4] text-[#802B52] font-semibold px-2.5 py-1 rounded text-[11px]">
+                                Inquiry Only (No Price)
                               </span>
-                            ))}
+                            ) : (
+                              (p.variants || []).map((v, i) => (
+                                <span key={i} className="inline-block bg-[#FAF5EE] border border-[#E6DBCE] text-[#2D2327] font-semibold px-2 py-0.5 rounded text-[11px] mr-1.5 mb-1">
+                                  {v.name}: ₹{v.price}
+                                </span>
+                              ))
+                            )}
                           </td>
                           <td className="py-4 px-4">
                             <span className={`inline-block px-2.5 py-1 rounded text-[11px] font-bold ${p.isActive ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
@@ -2628,6 +2772,313 @@ export default function AdminPage() {
           </div>
         )}
 
+        {/* TAB 3B: CUSTOMIZED CAKES (1st Birthday, Wedding & Custom Cake Requests) */}
+        {activeTab === "custom-cakes" && (
+          <div className="bg-white rounded-2xl border border-[#E6DBCE] shadow-sm p-4 sm:p-6 space-y-4 sm:space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-lg sm:text-xl font-bold text-[#5B1E38]">
+                  Customized, 1st Birthday &amp; Wedding Cake Requests
+                </h2>
+                <p className="text-xs text-[#7A6B72]">
+                  All customer inquiries &amp; custom cake requests with reference photos.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={fetchCustomRequests}
+                className="self-start sm:self-auto px-3.5 py-2 rounded-xl border border-[#E6DBCE] bg-[#FAF5EE] hover:bg-[#F3EAE0] text-xs font-bold text-[#5B1E38] cursor-pointer transition-colors"
+              >
+                Refresh Requests
+              </button>
+            </div>
+
+            {/* Category Filter Pills */}
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: "ALL", label: `All (${customRequests.length})` },
+                  {
+                    id: "FIRST_BIRTHDAY",
+                    label: `1st Birthday (${customRequests.filter((r) => r.customType === "FIRST_BIRTHDAY").length})`,
+                  },
+                  {
+                    id: "WEDDING",
+                    label: `Wedding (${customRequests.filter((r) => r.customType === "WEDDING").length})`,
+                  },
+                  {
+                    id: "CUSTOMIZED",
+                    label: `Customized (${customRequests.filter((r) => r.customType === "CUSTOMIZED").length})`,
+                  },
+                ] as const
+              ).map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setCustomRequestTypeFilter(pill.id)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                    customRequestTypeFilter === pill.id
+                      ? "bg-[#802B52] text-white border-[#802B52]"
+                      : "bg-[#FAF5EE] text-[#5B1E38] border-[#E6DBCE] hover:bg-[#F3EAE0]"
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+
+            {customRequestsLoading ? (
+              <div className="text-center py-12 text-xs text-[#7A6B72]">Loading cake requests...</div>
+            ) : (
+              (() => {
+                const filteredReqs =
+                  customRequestTypeFilter === "ALL"
+                    ? customRequests
+                    : customRequests.filter((r) => r.customType === customRequestTypeFilter);
+
+                if (filteredReqs.length === 0) {
+                  return (
+                    <div className="text-center py-12 text-xs text-[#7A6B72] bg-[#FAF5EE]/60 rounded-xl border border-[#E6DBCE]">
+                      No cake requests in this category yet.
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    {filteredReqs.map((reqItem) => {
+                      const typeLabel =
+                        reqItem.customType === "FIRST_BIRTHDAY"
+                          ? "1st Birthday"
+                          : reqItem.customType === "WEDDING"
+                          ? "Wedding Cake"
+                          : "Customized Cake";
+                      const statusLabel =
+                        reqItem.status === "CONFIRMED"
+                          ? "Approved"
+                          : reqItem.status === "QUOTED"
+                          ? "Budget Reassigned"
+                          : reqItem.status === "CANCELLED"
+                          ? "Rejected"
+                          : "Pending";
+                      const statusClass =
+                        reqItem.status === "CONFIRMED"
+                          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                          : reqItem.status === "QUOTED"
+                          ? "bg-amber-50 text-amber-800 border-amber-200"
+                          : reqItem.status === "CANCELLED"
+                          ? "bg-red-50 text-red-700 border-red-200"
+                          : "bg-[#FFF0F5] text-[#802B52] border-[#EBC9C4]";
+
+                      return (
+                        <button
+                          key={reqItem.id}
+                          type="button"
+                          onClick={() => openCustomRequestModal(reqItem)}
+                          className="text-left border border-[#E6DBCE] hover:border-[#802B52] rounded-2xl p-3.5 bg-[#FAF5EE]/60 hover:bg-white transition-all flex items-center gap-3.5 cursor-pointer shadow-2xs hover:shadow-md"
+                        >
+                          <div className="w-16 h-16 rounded-xl overflow-hidden bg-white border border-[#E6DBCE] shrink-0 flex items-center justify-center">
+                            {reqItem.referenceImageUrl ? (
+                              <img
+                                src={reqItem.referenceImageUrl}
+                                alt={reqItem.cakeMessage || typeLabel}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span className="text-[10px] text-[#7A6B72] text-center px-1">No Photo</span>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#802B52]">
+                                {typeLabel}
+                              </span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusClass}`}>
+                                {statusLabel}
+                              </span>
+                            </div>
+                            <h3 className="font-bold text-sm text-[#1C0D0A] truncate">
+                              {reqItem.cakeMessage || typeLabel}
+                            </h3>
+                            <p className="text-xs text-[#7A6B72] truncate">
+                              {reqItem.customerName} • {reqItem.tierOrWeight}
+                              {reqItem.quotedPrice !== null ? ` → ₹${reqItem.quotedPrice}` : ""}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()
+            )}
+
+            {/* Customized Cake Detail & Approve/Reject/Reassign Budget Modal */}
+            {selectedCustomRequest && (
+              <div
+                className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+                onClick={() => setSelectedCustomRequest(null)}
+              >
+                <div
+                  className="relative max-w-2xl w-full bg-white rounded-2xl sm:rounded-3xl border border-[#E6DBCE] shadow-2xl overflow-hidden my-auto"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center justify-between px-5 py-4 border-b border-[#E6DBCE] bg-[#FAF5EE]">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#802B52]">
+                        {selectedCustomRequest.customType === "FIRST_BIRTHDAY"
+                          ? "1st Birthday Cake"
+                          : selectedCustomRequest.customType === "WEDDING"
+                          ? "Wedding Cake"
+                          : "Customized Cake"}{" "}
+                        • #{selectedCustomRequest.id}
+                      </span>
+                      <h3 className="font-serif text-lg sm:text-xl font-bold text-[#1C0D0A]">
+                        {selectedCustomRequest.cakeMessage || "Cake Request Details"}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCustomRequest(null)}
+                      className="w-9 h-9 rounded-full bg-white border border-[#E6DBCE] text-[#5B1E38] hover:bg-[#FAF0F2] flex items-center justify-center font-bold cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <div className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+                    <div className="flex flex-col sm:flex-row gap-4">
+                      <div className="w-full sm:w-48 h-48 rounded-2xl overflow-hidden bg-[#FAF5EE] border border-[#E6DBCE] shrink-0 flex items-center justify-center">
+                        {selectedCustomRequest.referenceImageUrl ? (
+                          <img
+                            src={selectedCustomRequest.referenceImageUrl}
+                            alt={selectedCustomRequest.cakeMessage || "Requested cake"}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-xs text-[#7A6B72]">No Cake Photo</span>
+                        )}
+                      </div>
+
+                      <div className="flex-1 grid grid-cols-2 gap-2.5 text-xs bg-[#FAF5EE]/60 border border-[#E6DBCE] rounded-2xl p-3.5">
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-[#7A6B72] block">Customer</span>
+                          <span className="font-bold text-[#1C0D0A]">{selectedCustomRequest.customerName}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-[#7A6B72] block">Phone</span>
+                          <a href={`tel:${selectedCustomRequest.customerPhone}`} className="font-bold text-[#802B52] underline">
+                            {selectedCustomRequest.customerPhone}
+                          </a>
+                        </div>
+                        {selectedCustomRequest.customerEmail && (
+                          <div className="col-span-2">
+                            <span className="text-[10px] uppercase font-bold text-[#7A6B72] block">Email</span>
+                            <span className="font-medium text-[#1C0D0A]">{selectedCustomRequest.customerEmail}</span>
+                          </div>
+                        )}
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-[#7A6B72] block">Egg / Eggless</span>
+                          <span className="font-bold text-[#1C0D0A]">
+                            {selectedCustomRequest.isEggless ? "Eggless" : "With Egg"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-[#7A6B72] block">Flavour</span>
+                          <span className="font-bold text-[#1C0D0A]">{selectedCustomRequest.flavorPreference}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-[#7A6B72] block">Customer Budget / Size</span>
+                          <span className="font-bold text-[#802B52]">{selectedCustomRequest.tierOrWeight}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-[#7A6B72] block">Delivery Date</span>
+                          <span className="font-bold text-[#1C0D0A]">
+                            {new Date(selectedCustomRequest.requestedDate).toLocaleDateString("en-IN")}
+                          </span>
+                        </div>
+                        {selectedCustomRequest.requestedTimeSlot && selectedCustomRequest.requestedTimeSlot !== "Flexible" && (
+                          <div className="col-span-2">
+                            <span className="text-[10px] uppercase font-bold text-[#7A6B72] block">Address / Slot</span>
+                            <span className="font-medium text-[#1C0D0A]">{selectedCustomRequest.requestedTimeSlot}</span>
+                          </div>
+                        )}
+                        {selectedCustomRequest.description && (
+                          <div className="col-span-2">
+                            <span className="text-[10px] uppercase font-bold text-[#7A6B72] block">Notes</span>
+                            <span className="text-[#4A3E39]">{selectedCustomRequest.description}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Reassign Budget & Admin Notes */}
+                    <div className="border border-[#E6DBCE] rounded-2xl p-4 bg-[#FAF5EE]/40 space-y-3">
+                      <p className="text-[11px] text-[#5C524E] leading-relaxed">
+                        Every update (Approve, Reassign Budget, or Reject) is automatically sent to the customer&apos;s email with your message.
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#5B1E38] mb-1">
+                            Reassign New Budget (₹)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={modalCustomBudget}
+                            onChange={(e) => setModalCustomBudget(e.target.value)}
+                            placeholder="e.g. 4500"
+                            className="w-full px-3 py-2 border border-[#E6DBCE] focus:border-[#802B52] rounded-xl bg-white text-xs sm:text-sm font-semibold text-[#1C0D0A] outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#5B1E38] mb-1">
+                            Admin Notes / Reason (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={modalCustomNotes}
+                            onChange={(e) => setModalCustomNotes(e.target.value)}
+                            placeholder="e.g. Approved for 2kg 2-tier / New quote"
+                            className="w-full px-3 py-2 border border-[#E6DBCE] focus:border-[#802B52] rounded-xl bg-white text-xs sm:text-sm text-[#1C0D0A] outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          disabled={savingCustomAction}
+                          onClick={() => handleCustomRequestAction("CONFIRMED")}
+                          className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs sm:text-sm cursor-pointer transition-colors"
+                        >
+                          ✓ Approve
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingCustomAction}
+                          onClick={() => handleCustomRequestAction("QUOTED")}
+                          className="py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-bold text-xs sm:text-sm cursor-pointer transition-colors"
+                        >
+                          ₹ Reassign Budget
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingCustomAction}
+                          onClick={() => handleCustomRequestAction("CANCELLED")}
+                          className="py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-bold text-xs sm:text-sm cursor-pointer transition-colors"
+                        >
+                          ✕ Reject
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* TAB 4: MANAGE ADMIN USERS */}
         {adminUser?.role === "SUPERADMIN" && activeTab === "users" && (
           <div className="bg-white rounded-2xl border border-[#E6DBCE] shadow-sm p-4 sm:p-6 space-y-4 sm:space-y-6">
@@ -2669,18 +3120,24 @@ export default function AdminPage() {
                   className="bg-white border border-[#E6DBCE] rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-sm hover:shadow-md hover:border-[#802B52]/40 transition-all"
                 >
                   {/* Card Top Header */}
-                  <div className="flex items-center justify-between pb-3 border-b border-[#E6DBCE]/70">
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E6DBCE]/70">
                     <span className="font-bold text-sm sm:text-base text-[#2D2327] truncate">{u.fullName}</span>
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${u.role === "SUPERADMIN"
-                          ? "bg-purple-100 text-purple-800 border border-purple-200"
-                          : u.role === "RIDER"
-                            ? "bg-amber-100 text-amber-900 border border-amber-300"
-                            : "bg-blue-100 text-blue-800 border border-blue-200"
-                        }`}
-                    >
-                      {u.role === "SUPERADMIN" ? "Super Admin" : u.role === "RIDER" ? "Delivery Rider" : "Admin"}
-                    </span>
+                    {u.id === adminUser?.id ? (
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                        Super Admin
+                      </span>
+                    ) : (
+                      <select
+                        value={u.role}
+                        onChange={(e) => handleChangeUserRole(u.id, e.target.value)}
+                        className="px-2 py-1 rounded-lg text-[11px] font-bold border border-[#E6DBCE] bg-[#FAF5EE] text-[#5B1E38] cursor-pointer outline-none"
+                      >
+                        <option value="SUPERADMIN">Super Admin</option>
+                        <option value="ADMIN">Admin</option>
+                        <option value="STAFF">Staff</option>
+                        <option value="RIDER">Delivery Rider</option>
+                      </select>
+                    )}
                   </div>
 
                   {/* Card Contact Details */}
@@ -2738,16 +3195,22 @@ export default function AdminPage() {
                       <td className="py-4 px-4 font-mono text-[#802B52]">{u.email}</td>
                       <td className="py-4 px-4 text-[#5C524E]">{u.phone || "—"}</td>
                       <td className="py-4 px-4">
-                        <span
-                          className={`inline-block px-2.5 py-0.5 rounded text-[10px] font-bold ${u.role === "SUPERADMIN"
-                              ? "bg-purple-100 text-purple-800"
-                              : u.role === "RIDER"
-                                ? "bg-amber-100 text-amber-900 border border-amber-300"
-                                : "bg-blue-100 text-blue-800"
-                            }`}
-                        >
-                          {u.role === "SUPERADMIN" ? "Super Admin" : u.role === "RIDER" ? "Delivery Rider (Mobile App Only)" : "Admin"}
-                        </span>
+                        {u.id === adminUser?.id ? (
+                          <span className="inline-block px-2.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800">
+                            Super Admin
+                          </span>
+                        ) : (
+                          <select
+                            value={u.role}
+                            onChange={(e) => handleChangeUserRole(u.id, e.target.value)}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[#E6DBCE] bg-[#FAF5EE] text-[#5B1E38] cursor-pointer outline-none"
+                          >
+                            <option value="SUPERADMIN">Super Admin</option>
+                            <option value="ADMIN">Admin</option>
+                            <option value="STAFF">Staff</option>
+                            <option value="RIDER">Delivery Rider (Mobile App Only)</option>
+                          </select>
+                        )}
                       </td>
                       <td className="py-4 px-4">
                         <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-800">
@@ -3113,7 +3576,15 @@ export default function AdminPage() {
                 </div>
               )}
 
-              {/* Variants Section */}
+              {/* Variants Section (hidden for 1st Birthday & Wedding inquiry-only cakes) */}
+              {categorySlug === "first-birthday" || categorySlug === "wedding-cakes" ? (
+                <div className="border border-[#EBC9C4] rounded-xl p-3.5 bg-[#FFF0F5]/60 text-xs text-[#5B1E38] space-y-1">
+                  <span className="font-bold uppercase tracking-wide block">Inquiry-Based Cake (No Fixed Price)</span>
+                  <p className="text-[11px] text-[#7A6B72]">
+                    1st Birthday &amp; Wedding cakes do not use fixed price/weight variants. Customers will view the cake photo and name, then choose Egg/Eggless, Flavour, and Budget inside the cake page to inquire on WhatsApp.
+                  </p>
+                </div>
+              ) : (
               <div className="border border-[#E6DBCE] rounded-xl p-3 bg-[#FAF5EE] space-y-3">
                 <div className="flex justify-between items-center">
                   <div>
@@ -3191,6 +3662,7 @@ export default function AdminPage() {
                   </div>
                 ))}
               </div>
+              )}
 
               <div className="pt-2 flex justify-end gap-2 sticky bottom-0 bg-white py-2 border-t border-[#E6DBCE]">
                 <button

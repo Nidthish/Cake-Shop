@@ -92,11 +92,27 @@ export function resolveVariantOffer(
   return undefined;
 }
 
+export function isInquiryOnlyCategory(category?: string | null): boolean {
+  const cat = (category || "").toLowerCase().trim();
+  return cat === "first-birthday" || cat === "wedding-cakes";
+}
+
 // The full 133-item catalog backup
-export const PRODUCTS_DATA: Product[] = (rawProducts as Product[]).map((p) => ({
-  ...p,
-  variants: sortVariantsAscending<ProductVariant>(p.variants || []),
-}));
+export const PRODUCTS_DATA: Product[] = (rawProducts as Product[]).map((p) => {
+  if (isInquiryOnlyCategory(p.category)) {
+    return {
+      ...p,
+      price: undefined,
+      minPrice: undefined,
+      originalPrice: undefined,
+      variants: [],
+    };
+  }
+  return {
+    ...p,
+    variants: sortVariantsAscending<ProductVariant>(p.variants || []),
+  };
+});
 
 export function normalizeProductImage(rawImage: string | null | undefined, name?: string): string {
   let clean = (rawImage || "").trim();
@@ -293,7 +309,8 @@ export async function getDbProducts(): Promise<Product[]> {
             })
           );
 
-          const minPrice = mappedVariants.length > 0 ? Math.min(...mappedVariants.map((v: any) => v.price)) : 0;
+          const inquiryOnly = isInquiryOnlyCategory(mainCategory);
+          const minPrice = !inquiryOnly && mappedVariants.length > 0 ? Math.min(...mappedVariants.map((v: any) => v.price)) : undefined;
           const hasEggless = isCakeCategory && mappedVariants.some((v: any) => v.isEggless);
 
           // Eggless available determination:
@@ -323,7 +340,7 @@ export async function getDbProducts(): Promise<Product[]> {
             reviewCount: p.review_count,
             badge: p.badge || undefined,
             description: p.description || "",
-            variants: mappedVariants,
+            variants: inquiryOnly ? [] : mappedVariants,
             isEggless: hasEggless,
             egglessAvailable: egglessAvail,
             productCode: p.product_code,
@@ -435,6 +452,8 @@ export async function getDbProducts(): Promise<Product[]> {
         }
 
         const cleanSubCategory = (p.category.name || "").replace(/\s*\([^)]*\)$/, "");
+        const inquiryOnly = isInquiryOnlyCategory(mainCategory);
+        const resolvedMinPrice = inquiryOnly ? undefined : minPrice;
 
         return {
           id: p.slug,
@@ -444,15 +463,15 @@ export async function getDbProducts(): Promise<Product[]> {
           category: mainCategory,
           subCategory: cleanSubCategory,
           categoryName: cleanSubCategory,
-          price: minPrice,
-          minPrice,
-          originalPrice: minPrice,
+          price: resolvedMinPrice,
+          minPrice: resolvedMinPrice,
+          originalPrice: resolvedMinPrice,
           image: normalizeProductImage(p.imageName, p.name),
           rating: Number(p.rating),
           reviewCount: p.reviewCount,
           badge: p.badge || undefined,
           description: p.description || "",
-          variants: cakeVariants,
+          variants: inquiryOnly ? [] : cakeVariants,
           isEggless: hasEgglessVariant,
           egglessAvailable: egglessAvail,
           productCode: p.productCode,
@@ -682,7 +701,14 @@ export async function getAuthoritativeProduct(id?: string | null): Promise<Produ
         mainCategory = "dry-cakes";
       } else if (catSlug.includes("bento")) {
         mainCategory = "bento-cake";
+      } else if (catSlug.includes("wedding")) {
+        mainCategory = "wedding-cakes";
+      } else if (catSlug.includes("1st") || catSlug.includes("first")) {
+        mainCategory = "first-birthday";
       }
+
+      const inquiryOnly = isInquiryOnlyCategory(mainCategory);
+      const resolvedMinPrice = inquiryOnly ? undefined : minPrice;
 
       const singleProduct: Product = {
         id: dbP.slug,
@@ -691,15 +717,15 @@ export async function getAuthoritativeProduct(id?: string | null): Promise<Produ
         category: mainCategory,
         subCategory: dbP.category.name,
         categoryName: dbP.category.name,
-        price: minPrice,
-        minPrice,
-        originalPrice: minPrice,
+        price: resolvedMinPrice,
+        minPrice: resolvedMinPrice,
+        originalPrice: resolvedMinPrice,
         image: normalizeProductImage(dbP.imageName, dbP.name),
         rating: Number(dbP.rating),
         reviewCount: dbP.reviewCount,
         badge: dbP.badge || undefined,
         description: dbP.description || "",
-        variants: mappedVariants,
+        variants: inquiryOnly ? [] : mappedVariants,
         isEggless: mappedVariants.some((v) => v.isEggless),
         egglessAvailable: Boolean(dbP.egglessAvailable),
         productCode: dbP.productCode,

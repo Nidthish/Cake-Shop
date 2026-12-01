@@ -244,3 +244,77 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
+
+// PATCH /api/admin/users — Change or assign a user's role (SUPERADMIN only)
+export async function PATCH(req: NextRequest) {
+  try {
+    const admin = await getAuthenticatedAdmin(req);
+    if (!admin || admin.role !== "SUPERADMIN") {
+      return NextResponse.json(
+        { success: false, error: "Access denied. Only Super Admins can change user roles." },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json();
+    const { userId, role } = body;
+
+    if (!userId || !role) {
+      return NextResponse.json(
+        { success: false, error: "User ID and target role are required." },
+        { status: 400 }
+      );
+    }
+
+    const allowedRoles = ["SUPERADMIN", "ADMIN", "STAFF", "RIDER", "CUSTOMER"] as const;
+    if (!allowedRoles.includes(role)) {
+      return NextResponse.json(
+        { success: false, error: "Invalid role specified." },
+        { status: 400 }
+      );
+    }
+
+    if (String(userId) === String(admin.userId)) {
+      return NextResponse.json(
+        { success: false, error: "You cannot change your own active Super Admin role." },
+        { status: 400 }
+      );
+    }
+
+    const targetIdBigInt = BigInt(String(userId));
+    const existing = await prisma.user.findUnique({ where: { id: targetIdBigInt } });
+    if (!existing) {
+      return NextResponse.json(
+        { success: false, error: "User not found." },
+        { status: 404 }
+      );
+    }
+
+    const initialAdminEmail = process.env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase();
+    if (initialAdminEmail && existing.email.toLowerCase() === initialAdminEmail && role !== "SUPERADMIN") {
+      return NextResponse.json(
+        { success: false, error: "The primary Super Admin account role cannot be downgraded." },
+        { status: 403 }
+      );
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: targetIdBigInt },
+      data: { role },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Updated role for "${updated.fullName}" to ${updated.role}.`,
+      user: {
+        id: updated.id.toString(),
+        fullName: updated.fullName,
+        email: updated.email,
+        role: updated.role,
+      },
+    });
+  } catch (error: any) {
+    console.error("[PATCH /api/admin/users] Error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}

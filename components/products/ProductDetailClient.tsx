@@ -10,9 +10,36 @@ import { useCart } from "@/components/cart/CartProvider";
 import { useToast } from "@/components/common/ToastProvider";
 import ProductCard from "@/components/products/ProductCard";
 import { HeroBackgroundLayers } from "@/components/home/HeroDecorations";
-import { is1kgFreeOfferVariant, sortVariantsAscending } from "@/lib/products";
+import { is1kgFreeOfferVariant, isInquiryOnlyCategory, sortVariantsAscending } from "@/lib/products";
 import { getDummyFallbackImage, getProductCardImage } from "@/lib/dummy-images";
 import { getItemPreparationDetails } from "@/lib/preparation-time";
+import { SITE_URL } from "@/lib/site";
+import CakeRequestModal from "@/components/common/CakeRequestModal";
+
+const WHATSAPP_NUMBER = "918489324697";
+
+const INQUIRY_FLAVOURS = [
+  "Black Forest",
+  "White Forest",
+  "Butter Scotch",
+  "Chocolate",
+  "Choco Truffle",
+  "Red Velvet",
+  "Pineapple",
+  "Strawberry",
+  "Mango",
+  "Blueberry",
+  "Black Currant",
+  "Other (Specify Flavour)",
+];
+
+const BUDGET_PRESETS = [
+  "₹2,000 – ₹4,000",
+  "₹4,000 – ₹7,000",
+  "₹7,000 – ₹12,000",
+  "₹12,000+",
+  "Custom budget",
+];
 
 export default function ProductDetailClient({
   product,
@@ -46,16 +73,78 @@ export default function ProductDetailClient({
   const isCakeCategory = ["cakes", "bento-cake", "wedding-cakes", "first-birthday", "custom-cake"].includes(
     product.category
   );
+  const isInquiryOnly = isInquiryOnlyCategory(product.category);
   const isBento = product.category === "bento-cake";
   const showEggPreference =
-    isCakeCategory && (isBento ? product.egglessAvailable === true : product.egglessAvailable !== false);
+    isInquiryOnly ||
+    (isCakeCategory && (isBento ? product.egglessAvailable === true : product.egglessAvailable !== false));
 
   const [eggless, setEggless] = useState<boolean>(() => {
     if (!showEggPreference) return false;
     return product.isEggless !== undefined ? product.isEggless : false;
   });
+  const [selectedFlavour, setSelectedFlavour] = useState<string>(INQUIRY_FLAVOURS[0]);
+  const [customFlavour, setCustomFlavour] = useState<string>("");
+  const [selectedBudget, setSelectedBudget] = useState<string>(BUDGET_PRESETS[0]);
+  const [customBudget, setCustomBudget] = useState<string>("");
+  const [inquiryName, setInquiryName] = useState<string>("");
+  const [inquiryPhone, setInquiryPhone] = useState<string>("");
+  const [inquiryEmail, setInquiryEmail] = useState<string>("");
+  const [inquiryDate, setInquiryDate] = useState<string>("");
+  const [inquiryNotes, setInquiryNotes] = useState<string>("");
+  const [submittingInquiry, setSubmittingInquiry] = useState(false);
+  const [inquirySuccessId, setInquirySuccessId] = useState<string | null>(null);
+  const [modalMode, setModalMode] = useState<"whatsapp" | "submitted" | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [showDeliveryInfo, setShowDeliveryInfo] = useState(false);
+
+  const effectiveFlavour =
+    selectedFlavour === "Other (Specify Flavour)"
+      ? customFlavour.trim() || "Other Custom Flavour"
+      : selectedFlavour;
+
+  const effectiveBudget =
+    selectedBudget === "Custom budget" && customBudget.trim()
+      ? `₹${customBudget.trim().replace(/^₹\s*/, "")}`
+      : selectedBudget === "Custom budget"
+      ? "Custom budget (To be discussed)"
+      : selectedBudget;
+
+  const inquiryWhatsappUrl = useMemo(() => {
+    const categoryLabel =
+      product.category === "wedding-cakes" ? "Wedding Cake" : "1st Birthday Cake";
+    const cakeUrl = `${SITE_URL}/products/${product.id}`;
+    const photoUrl = displayImage.startsWith("http")
+      ? displayImage
+      : `${SITE_URL}${displayImage.startsWith("/") ? "" : "/"}${encodeURI(displayImage)}`;
+
+    const lines = [
+      `*${categoryLabel.toUpperCase()} INQUIRY — LOLLIPOP CAKE SHOP*`,
+      "---------------------------------------",
+      `*Cake Name:* ${product.name}`,
+      `*Category:* ${product.categoryName || categoryLabel}`,
+      product.productCode ? `*Product Code:* ${product.productCode}` : "",
+      `*Egg / Eggless:* ${eggless ? "Eggless" : "With Egg"}`,
+      `*Flavour Variety:* ${effectiveFlavour}`,
+      `*Budget:* ${effectiveBudget}`,
+      `*Cake Link:* ${cakeUrl}`,
+      `*Cake Photo:* ${photoUrl}`,
+      "---------------------------------------",
+      "Hello! I would like to inquire about this cake. Please share availability, weight/tier options, and exact pricing.",
+    ].filter(Boolean);
+
+    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
+  }, [
+    product.category,
+    product.id,
+    product.name,
+    product.categoryName,
+    product.productCode,
+    displayImage,
+    eggless,
+    effectiveFlavour,
+    effectiveBudget,
+  ]);
 
   const variant = variants[variantIdx];
   const price = variant.price;
@@ -97,6 +186,55 @@ export default function ProductDetailClient({
       : product.category === "custom-cake"
       ? "/custom-cake"
       : "/cakes";
+
+  async function handleSubmitInquiry(e: React.FormEvent) {
+    e.preventDefault();
+    if (!inquiryName.trim() || inquiryName.trim().length < 2) {
+      showToast("Please enter your name.", "error");
+      return;
+    }
+    if (inquiryPhone.replace(/\D/g, "").length < 10) {
+      showToast("Please enter a valid 10-digit mobile number.", "error");
+      return;
+    }
+    if (!inquiryEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inquiryEmail.trim())) {
+      showToast("Please enter a valid email address.", "error");
+      return;
+    }
+
+    setSubmittingInquiry(true);
+    try {
+      const res = await fetch("/api/custom-cake-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customType: product.category === "wedding-cakes" ? "WEDDING" : "FIRST_BIRTHDAY",
+          customerName: inquiryName.trim(),
+          customerPhone: inquiryPhone.trim(),
+          customerEmail: inquiryEmail.trim(),
+          cakeName: product.name,
+          flavorPreference: effectiveFlavour,
+          isEggless: eggless,
+          tierOrWeight: effectiveBudget,
+          requestedDate: inquiryDate,
+          description: inquiryNotes.trim(),
+          referenceImageUrl: displayImage,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.error || "Could not send request. Please try again.", "error");
+        return;
+      }
+      setInquirySuccessId(String(data.requestId));
+      setModalMode("submitted");
+      showToast("Your cake request has been sent to Lollipop Cake Shop!", "success");
+    } catch {
+      showToast("Network error. Please try again or use WhatsApp.", "error");
+    } finally {
+      setSubmittingInquiry(false);
+    }
+  }
 
   function handleAddToCart(e?: React.MouseEvent) {
     if (typeof window !== "undefined") {
@@ -198,52 +336,56 @@ export default function ProductDetailClient({
               {product.description}
             </p>
 
-            {/* Price + Soft Pink Pill */}
-            <div className="flex flex-wrap items-center gap-3 mb-6">
-              <span className="font-sans font-semibold text-2xl sm:text-[26px] text-[#7A4232]">
-                ₹{price.toLocaleString("en-IN")}
-              </span>
-              {hasDiscount && (
-                <span className="text-base text-[#9C8B84] line-through">
-                  ₹{originalPrice?.toLocaleString("en-IN")}
+            {/* Price + Soft Pink Pill (Standard orderable items only) */}
+            {!isInquiryOnly && (
+              <div className="flex flex-wrap items-center gap-3 mb-6">
+                <span className="font-sans font-semibold text-2xl sm:text-[26px] text-[#7A4232]">
+                  ₹{price.toLocaleString("en-IN")}
                 </span>
-              )}
-              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#FFD6E6] text-[#A71349]">
-                for {variant.weight}
-              </span>
-              {!eggless && isHasOffer && (
-                <span className="bg-[#FFF0F5] text-[#A71349] border border-[#A71349]/30 text-xs font-semibold px-3 py-1 rounded-full">
-                  {displayOffer} {!isOfferAvailableForEggless ? "(With Egg Only)" : ""}
+                {hasDiscount && (
+                  <span className="text-base text-[#9C8B84] line-through">
+                    ₹{originalPrice?.toLocaleString("en-IN")}
+                  </span>
+                )}
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#FFD6E6] text-[#A71349]">
+                  for {variant.weight}
                 </span>
-              )}
-            </div>
-
-            {/* Choose Weight */}
-            <div className="mb-5">
-              <p className="text-xs font-semibold text-[#7A4232] mb-2">Choose weight</p>
-              <div className="flex flex-wrap gap-2.5">
-                {variants.map((v, idx) => {
-                  const isSelected = idx === variantIdx;
-                  return (
-                    <button
-                      key={v.weight}
-                      type="button"
-                      onClick={() => setVariantIdx(idx)}
-                      className={`px-4 py-2 rounded-[10px] text-xs sm:text-sm border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
-                        isSelected
-                          ? "bg-[#FFF0F5] border-[#A71349] text-[#A71349] font-semibold"
-                          : "bg-white border-[#EBC9C4] text-[#7A4232] hover:bg-[#FAE6E6] font-medium"
-                      }`}
-                    >
-                      {isSelected && (
-                        <span className="material-symbols-outlined text-sm leading-none">check</span>
-                      )}
-                      <span>{v.weight}</span>
-                    </button>
-                  );
-                })}
+                {!eggless && isHasOffer && (
+                  <span className="bg-[#FFF0F5] text-[#A71349] border border-[#A71349]/30 text-xs font-semibold px-3 py-1 rounded-full">
+                    {displayOffer} {!isOfferAvailableForEggless ? "(With Egg Only)" : ""}
+                  </span>
+                )}
               </div>
-            </div>
+            )}
+
+            {/* Choose Weight (Standard orderable items only) */}
+            {!isInquiryOnly && (
+              <div className="mb-5">
+                <p className="text-xs font-semibold text-[#7A4232] mb-2">Choose weight</p>
+                <div className="flex flex-wrap gap-2.5">
+                  {variants.map((v, idx) => {
+                    const isSelected = idx === variantIdx;
+                    return (
+                      <button
+                        key={v.weight}
+                        type="button"
+                        onClick={() => setVariantIdx(idx)}
+                        className={`px-4 py-2 rounded-[10px] text-xs sm:text-sm border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+                          isSelected
+                            ? "bg-[#FFF0F5] border-[#A71349] text-[#A71349] font-semibold"
+                            : "bg-white border-[#EBC9C4] text-[#7A4232] hover:bg-[#FAE6E6] font-medium"
+                        }`}
+                      >
+                        {isSelected && (
+                          <span className="material-symbols-outlined text-sm leading-none">check</span>
+                        )}
+                        <span>{v.weight}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Cake Preference */}
             {showEggPreference && (
@@ -282,70 +424,247 @@ export default function ProductDetailClient({
               </div>
             )}
 
-            {/* Preparation Time & Check Delivery */}
-            <div className="mb-5">
-              <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-[#7A4232]">
-                <span className="material-symbols-outlined text-base text-[#A71349]">schedule</span>
-                <span>Preparation time: {prepDetails.prepTime}</span>
-                <span className="text-[#EBC9C4]">|</span>
-                <button
-                  type="button"
-                  onClick={() => setShowDeliveryInfo((prev) => !prev)}
-                  className="text-[#A71349] underline underline-offset-4 hover:text-[#86103B] font-medium cursor-pointer"
-                >
-                  Check delivery
-                </button>
-              </div>
-              {showDeliveryInfo && (
-                <p className="mt-2 text-xs text-[#75534F] bg-white border border-[#EBC9C4] rounded-[10px] px-3.5 py-2.5">
-                  {prepDetails.description}
-                </p>
-              )}
-            </div>
+            {isInquiryOnly ? (
+              <>
+                {/* Cake Flavour Varieties (Responsive Dropdown) */}
+                <div className="mb-5">
+                  <label
+                    htmlFor="inquiry-flavour-select"
+                    className="block text-xs font-semibold text-[#7A4232] mb-2"
+                  >
+                    Cake flavour varieties
+                  </label>
+                  <div className="relative w-full sm:max-w-md">
+                    <select
+                      id="inquiry-flavour-select"
+                      value={selectedFlavour}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSelectedFlavour(val);
+                        if (val !== "Other (Specify Flavour)") setCustomFlavour("");
+                      }}
+                      className="w-full appearance-none bg-white border border-[#EBC9C4] focus:border-[#A71349] focus:ring-2 focus:ring-[#A71349]/15 rounded-[10px] pl-3.5 pr-10 py-2.5 min-h-[44px] text-xs sm:text-sm font-medium text-[#7A4232] outline-none cursor-pointer transition-colors"
+                    >
+                      {INQUIRY_FLAVOURS.map((flavour) => (
+                        <option key={flavour} value={flavour}>
+                          {flavour}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-lg text-[#A71349]">
+                      expand_more
+                    </span>
+                  </div>
+                  {selectedFlavour === "Other (Specify Flavour)" && (
+                    <div className="mt-2.5 flex items-center w-full sm:max-w-md border border-[#EBC9C4] focus-within:border-[#A71349] focus-within:ring-2 focus-within:ring-[#A71349]/15 bg-white rounded-[10px] px-3.5 py-2.5 min-h-[44px] transition-colors">
+                      <input
+                        type="text"
+                        value={customFlavour}
+                        onChange={(e) => setCustomFlavour(e.target.value)}
+                        placeholder="Type your preferred cake flavour..."
+                        className="w-full bg-transparent text-xs sm:text-sm text-[#7A4232] placeholder-[#9C8B84] outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
 
-            {/* Quantity */}
-            <div className="flex items-center gap-4 mb-6">
-              <span className="text-xs sm:text-sm font-semibold text-[#7A4232]">Quantity</span>
-              <div className="inline-flex items-center border border-[#EBC9C4] bg-white rounded-[10px] overflow-hidden h-10">
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="w-10 h-10 flex items-center justify-center text-[#7A4232] hover:bg-[#FAE6E6] transition-colors cursor-pointer"
-                  aria-label="Decrease quantity"
-                >
-                  −
-                </button>
-                <span className="w-10 text-center text-sm font-semibold text-[#7A4232]">
-                  {quantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => Math.min(20, q + 1))}
-                  className="w-10 h-10 flex items-center justify-center text-[#7A4232] hover:bg-[#FAE6E6] transition-colors cursor-pointer"
-                  aria-label="Increase quantity"
-                >
-                  +
-                </button>
-              </div>
-            </div>
+                {/* Budget Selection (Responsive Dropdown) */}
+                <div className="mb-6">
+                  <label
+                    htmlFor="inquiry-budget-select"
+                    className="block text-xs font-semibold text-[#7A4232] mb-2"
+                  >
+                    Your budget
+                  </label>
+                  <div className="relative w-full sm:max-w-md">
+                    <select
+                      id="inquiry-budget-select"
+                      value={selectedBudget}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSelectedBudget(val);
+                        if (val !== "Custom budget") setCustomBudget("");
+                      }}
+                      className="w-full appearance-none bg-white border border-[#EBC9C4] focus:border-[#A71349] focus:ring-2 focus:ring-[#A71349]/15 rounded-[10px] pl-3.5 pr-10 py-2.5 min-h-[44px] text-xs sm:text-sm font-medium text-[#7A4232] outline-none cursor-pointer transition-colors"
+                    >
+                      {BUDGET_PRESETS.map((preset) => (
+                        <option key={preset} value={preset}>
+                          {preset}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-lg text-[#A71349]">
+                      expand_more
+                    </span>
+                  </div>
+                  {selectedBudget === "Custom budget" && (
+                    <div className="mt-2.5 flex items-center gap-2 w-full sm:max-w-md border border-[#EBC9C4] focus-within:border-[#A71349] focus-within:ring-2 focus-within:ring-[#A71349]/15 bg-white rounded-[10px] px-3.5 py-2.5 min-h-[44px] transition-colors">
+                      <span className="text-sm font-semibold text-[#A71349]">₹</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={customBudget}
+                        onChange={(e) => setCustomBudget(e.target.value)}
+                        placeholder="Enter your custom budget (e.g. 5500)"
+                        className="w-full bg-transparent text-xs sm:text-sm text-[#7A4232] placeholder-[#9C8B84] outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
 
-            {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                type="button"
-                onClick={handleAddToCart}
-                className="flex-1 bg-[#A71349] hover:bg-[#86103B] text-white font-semibold text-sm px-6 py-3 rounded-[10px] transition-colors cursor-pointer"
-              >
-                Add to bag · ₹{(price * quantity).toLocaleString("en-IN")}
-              </button>
-              <button
-                type="button"
-                onClick={handleBuyNow}
-                className="sm:w-44 bg-white border border-[#A71349] text-[#A71349] hover:bg-[#FFF0F5] font-semibold text-sm px-6 py-3 rounded-[10px] transition-colors cursor-pointer"
-              >
-                Buy now
-              </button>
-            </div>
+                {/* Customer Details & Direct Request Submission */}
+                <form onSubmit={handleSubmitInquiry} className="mb-4 space-y-3 bg-white border border-[#EBC9C4] rounded-[12px] p-4">
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold text-[#7A4232]">
+                      Send request directly to our bakery
+                    </p>
+                    <p className="text-[11px] text-[#75534F] leading-relaxed">
+                      Name, mobile number, and email are required. All updates (approval, updated budget quote, or cancellation) will be sent directly to your email.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input
+                      type="text"
+                      required
+                      value={inquiryName}
+                      onChange={(e) => setInquiryName(e.target.value)}
+                      placeholder="Your Name *"
+                      className="w-full border border-[#EBC9C4] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm text-[#7A4232] placeholder-[#9C8B84] outline-none"
+                    />
+                    <input
+                      type="tel"
+                      required
+                      value={inquiryPhone}
+                      onChange={(e) => setInquiryPhone(e.target.value)}
+                      placeholder="Mobile Number *"
+                      className="w-full border border-[#EBC9C4] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm text-[#7A4232] placeholder-[#9C8B84] outline-none"
+                    />
+                    <input
+                      type="email"
+                      required
+                      value={inquiryEmail}
+                      onChange={(e) => setInquiryEmail(e.target.value)}
+                      placeholder="Email *"
+                      className="w-full border border-[#EBC9C4] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm text-[#7A4232] placeholder-[#9C8B84] outline-none"
+                    />
+                    <input
+                      type="date"
+                      value={inquiryDate}
+                      onChange={(e) => setInquiryDate(e.target.value)}
+                      className="w-full border border-[#EBC9C4] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm text-[#7A4232] outline-none"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={inquiryNotes}
+                    onChange={(e) => setInquiryNotes(e.target.value)}
+                    placeholder="Weight / tiers / message on cake or any special notes (optional)"
+                    className="w-full border border-[#EBC9C4] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm text-[#7A4232] placeholder-[#9C8B84] outline-none resize-none"
+                  />
+
+                  {inquirySuccessId ? (
+                    <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-[8px] px-3.5 py-2.5 text-xs sm:text-sm font-medium">
+                      Request <strong>#{inquirySuccessId}</strong> sent! Our bakery team has received your cake photo and details and will contact you shortly.
+                    </div>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={submittingInquiry}
+                      className="w-full bg-[#A71349] hover:bg-[#86103B] disabled:opacity-60 text-white font-semibold text-sm px-6 py-3 rounded-[10px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-lg">send</span>
+                      <span>{submittingInquiry ? "Sending Request..." : "Send Cake Request"}</span>
+                    </button>
+                  )}
+                </form>
+
+                {/* Inquiry Action Buttons */}
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setModalMode("whatsapp")}
+                    className="flex-1 bg-[#25D366] hover:bg-[#1EB956] text-white font-semibold text-sm px-6 py-3.5 rounded-[10px] transition-colors flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-lg">chat</span>
+                    <span>Inquire on WhatsApp</span>
+                  </button>
+                  <a
+                    href={`tel:+${WHATSAPP_NUMBER}`}
+                    className="sm:w-44 bg-white border border-[#A71349] text-[#A71349] hover:bg-[#FFF0F5] font-semibold text-sm px-6 py-3.5 rounded-[10px] transition-colors flex items-center justify-center gap-2"
+                  >
+                    <span className="material-symbols-outlined text-lg">call</span>
+                    <span>Call Us</span>
+                  </a>
+                </div>
+              </>
+            ) : (
+              <>
+                {/* Preparation Time & Check Delivery */}
+                <div className="mb-5">
+                  <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-[#7A4232]">
+                    <span className="material-symbols-outlined text-base text-[#A71349]">schedule</span>
+                    <span>Preparation time: {prepDetails.prepTime}</span>
+                    <span className="text-[#EBC9C4]">|</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowDeliveryInfo((prev) => !prev)}
+                      className="text-[#A71349] underline underline-offset-4 hover:text-[#86103B] font-medium cursor-pointer"
+                    >
+                      Check delivery
+                    </button>
+                  </div>
+                  {showDeliveryInfo && (
+                    <p className="mt-2 text-xs text-[#75534F] bg-white border border-[#EBC9C4] rounded-[10px] px-3.5 py-2.5">
+                      {prepDetails.description}
+                    </p>
+                  )}
+                </div>
+
+                {/* Quantity */}
+                <div className="flex items-center gap-4 mb-6">
+                  <span className="text-xs sm:text-sm font-semibold text-[#7A4232]">Quantity</span>
+                  <div className="inline-flex items-center border border-[#EBC9C4] bg-white rounded-[10px] overflow-hidden h-10">
+                    <button
+                      type="button"
+                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                      className="w-10 h-10 flex items-center justify-center text-[#7A4232] hover:bg-[#FAE6E6] transition-colors cursor-pointer"
+                      aria-label="Decrease quantity"
+                    >
+                      −
+                    </button>
+                    <span className="w-10 text-center text-sm font-semibold text-[#7A4232]">
+                      {quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setQuantity((q) => Math.min(20, q + 1))}
+                      className="w-10 h-10 flex items-center justify-center text-[#7A4232] hover:bg-[#FAE6E6] transition-colors cursor-pointer"
+                      aria-label="Increase quantity"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <button
+                    type="button"
+                    onClick={handleAddToCart}
+                    className="flex-1 bg-[#A71349] hover:bg-[#86103B] text-white font-semibold text-sm px-6 py-3 rounded-[10px] transition-colors cursor-pointer"
+                  >
+                    Add to bag · ₹{(price * quantity).toLocaleString("en-IN")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBuyNow}
+                    className="sm:w-44 bg-white border border-[#A71349] text-[#A71349] hover:bg-[#FFF0F5] font-semibold text-sm px-6 py-3 rounded-[10px] transition-colors cursor-pointer"
+                  >
+                    Buy now
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -363,6 +682,12 @@ export default function ProductDetailClient({
           </div>
         )}
       </div>
+      <CakeRequestModal
+        mode={modalMode}
+        requestId={inquirySuccessId}
+        whatsappUrl={inquiryWhatsappUrl}
+        onClose={() => setModalMode(null)}
+      />
     </div>
   );
 }

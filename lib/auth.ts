@@ -37,7 +37,7 @@ export async function getAuthenticatedAdmin(req: NextRequest): Promise<JwtPayloa
     }
 
     if (!dbUser || !dbUser.isActive) return null;
-    if (dbUser.role !== "ADMIN" && dbUser.role !== "SUPERADMIN") return null;
+    if (dbUser.role !== "SUPERADMIN") return null;
 
     return {
       userId: dbUser.id.toString(),

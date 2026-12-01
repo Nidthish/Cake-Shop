@@ -60,6 +60,7 @@ export async function GET(req: NextRequest) {
           : (isBento ? false : (mainCategory !== "snacks"));
 
         const cleanSubCategory = (p.category.name || "").replace(/\s*\([^)]*\)$/, "");
+        const isInquiryOnly = mainCategory === "first-birthday" || mainCategory === "wedding-cakes";
 
         return {
           id: p.id.toString(),
@@ -76,27 +77,32 @@ export async function GET(req: NextRequest) {
           reviewCount: p.reviewCount,
           productType: p.productType,
           isActive: p.isActive,
+          isInquiryOnly,
           egglessAvailable,
-          isOfferProduct: hasOffer || (p.badge || "").includes("1kg Free"),
+          isOfferProduct: !isInquiryOnly && (hasOffer || (p.badge || "").includes("1kg Free")),
           isEggless: p.variants.some((v: any) => v.isEggless),
-          variants: p.variants.map((v: any) => ({
-            id: v.id.toString(),
-            name: v.name,
-            price: Number(v.price),
-            weightValue: Number(v.weightValue),
-            weightUnit: v.weightUnit,
-            isEggless: v.isEggless,
-            isAvailable: v.isAvailable,
-            serves: v.serves,
-            offer: v.offer || "",
-            isOffer1kgFree: hasOffer && v.name.includes("1kg"),
-          })),
-          offers: p.offers.map((o: any) => ({
-            id: o.id.toString(),
-            buyQuantity: o.buyQuantity,
-            freeQuantity: o.freeQuantity,
-            isActive: o.isActive,
-          })),
+          variants: isInquiryOnly
+            ? []
+            : p.variants.map((v: any) => ({
+                id: v.id.toString(),
+                name: v.name,
+                price: Number(v.price),
+                weightValue: Number(v.weightValue),
+                weightUnit: v.weightUnit,
+                isEggless: v.isEggless,
+                isAvailable: v.isAvailable,
+                serves: v.serves,
+                offer: v.offer || "",
+                isOffer1kgFree: hasOffer && v.name.includes("1kg"),
+              })),
+          offers: isInquiryOnly
+            ? []
+            : p.offers.map((o: any) => ({
+                id: o.id.toString(),
+                buyQuantity: o.buyQuantity,
+                freeQuantity: o.freeQuantity,
+                isActive: o.isActive,
+              })),
         };
       }),
     });
@@ -133,7 +139,8 @@ const createProductSchema = z.object({
         isOffer1kgFree: z.boolean().optional().default(false),
       })
     )
-    .min(1, "At least one variant price is required"),
+    .optional()
+    .default([]),
 });
 
 // POST /api/admin/products — Create a new product (SUPERADMIN only)
@@ -155,6 +162,15 @@ export async function POST(req: NextRequest) {
     }
 
     const data = parsed.data;
+    const isInquiryOnly =
+      data.categorySlug === "first-birthday" || data.categorySlug === "wedding-cakes";
+
+    if (!isInquiryOnly && (!data.variants || data.variants.length === 0)) {
+      return NextResponse.json(
+        { success: false, error: "At least one variant price is required" },
+        { status: 400 }
+      );
+    }
     
     // Ensure unique slug
     let baseSlug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)+/g, "");
@@ -242,14 +258,14 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Create Product Variants
+    // Create Product Variants (skipped for inquiry-only 1st Birthday & Wedding cakes)
     let buy1kgVariantId: bigint | null = null;
     let free05kgVariantId: bigint | null = null;
 
     const buyVariantName = data.offerBuyVariant || "1kg";
     const freeVariantName = data.offerFreeVariant || "0.5kg";
 
-    for (const v of data.variants) {
+    for (const v of isInquiryOnly ? [] : data.variants) {
       const variant = await prisma.productVariant.create({
         data: {
           productId: newProduct.id,
