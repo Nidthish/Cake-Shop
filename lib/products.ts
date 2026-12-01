@@ -97,6 +97,12 @@ export function isInquiryOnlyCategory(category?: string | null): boolean {
   return cat === "first-birthday" || cat === "wedding-cakes";
 }
 
+/** Categories where the card omits the "Choose size" pill button. */
+export function isSizeButtonHiddenCategory(category?: string | null): boolean {
+  const cat = (category || "").toLowerCase().trim();
+  return cat.includes("dry") || cat.includes("snack") || cat.includes("bento");
+}
+
 // The full 133-item catalog backup
 export const PRODUCTS_DATA: Product[] = (rawProducts as Product[]).map((p) => {
   if (isInquiryOnlyCategory(p.category)) {

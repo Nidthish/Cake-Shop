@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { priceOrder, PricingError } from "@/lib/pricing";
-import { getRazorpayClient, getRazorpayPublicKeyId, isRazorpayConfigured } from "@/lib/razorpay";
+import {
+  getRazorpayClient,
+  getRazorpayDiagnostics,
+  getRazorpayPublicKeyId,
+  isRazorpayConfigured,
+} from "@/lib/razorpay";
 import { orderStore, generateOrderId, generateDeliveryOtp } from "@/lib/orders";
 import { validateDeliverySchedule } from "@/lib/preparation-time";
+import { prisma } from "@/lib/prisma";
+import { createOrderAccessToken, verifyOrderAccessToken } from "@/lib/order-auth";
 import type { CreateOrderResponse, ApiError, Order } from "@/types";
 
 export const runtime = "nodejs";
@@ -43,6 +50,8 @@ const requestSchema = z.object({
   specialInstructions: z.string().trim().optional(),
   deliveryNotes: z.string().trim().optional(),
   idempotencyKey: z.string().trim().optional(),
+  retryOrderId: z.string().trim().optional(),
+  retryAccessToken: z.string().trim().optional(),
 });
 
 import { rateLimit } from "@/lib/rate-limit";
@@ -69,7 +78,68 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { items, customer, address, schedule, idempotencyKey } = parsed.data;
+    const { items, customer, address, schedule, idempotencyKey, retryOrderId, retryAccessToken } = parsed.data;
+
+    // Retry flow for an existing failed/pending order (never creates a duplicate order)
+    if (retryOrderId) {
+      if (!verifyOrderAccessToken(retryOrderId, retryAccessToken)) {
+        return NextResponse.json<ApiError>(
+          { success: false, error: "Unauthorized retry request.", code: "UNAUTHORIZED" },
+          { status: 403 }
+        );
+      }
+      const dbOrder = await prisma.order.findUnique({
+        where: { orderNumber: retryOrderId },
+        include: { payment: true },
+      });
+      if (!dbOrder) {
+        return NextResponse.json<ApiError>(
+          { success: false, error: "Order not found.", code: "ORDER_NOT_FOUND" },
+          { status: 404 }
+        );
+      }
+      if (dbOrder.payment?.paymentStatus === "PAID") {
+        return NextResponse.json<ApiError>(
+          { success: false, error: "This order has already been paid.", code: "ALREADY_PAID" },
+          { status: 409 }
+        );
+      }
+      const retryAmountPaise = Math.round(Number(dbOrder.totalAmount) * 100);
+      if (!isRazorpayConfigured()) {
+        return NextResponse.json<ApiError>(
+          { success: false, error: "Razorpay is not configured.", code: "RAZORPAY_NOT_CONFIGURED" },
+          { status: 400 }
+        );
+      }
+      const razorpay = getRazorpayClient();
+      const rzpRetryOrder = await razorpay.orders.create({
+        amount: retryAmountPaise,
+        currency: "INR",
+        receipt: `${dbOrder.orderNumber}-R${Date.now().toString().slice(-4)}`,
+        notes: { orderId: dbOrder.orderNumber, retry: "true" },
+      });
+      await prisma.payment.updateMany({
+        where: { orderId: dbOrder.id, paymentStatus: { not: "PAID" } },
+        data: {
+          razorpayOrderId: rzpRetryOrder.id,
+          paymentStatus: "INITIATED",
+          failureReason: null,
+        },
+      });
+      await orderStore.update(dbOrder.orderNumber, {
+        razorpayOrderId: rzpRetryOrder.id,
+        paymentStatus: "PAYMENT_INITIATED",
+      });
+      return NextResponse.json<CreateOrderResponse>({
+        success: true,
+        orderId: dbOrder.orderNumber,
+        razorpayOrderId: rzpRetryOrder.id,
+        amount: retryAmountPaise,
+        currency: "INR",
+        keyId: getRazorpayPublicKeyId(),
+        accessToken: createOrderAccessToken(dbOrder.orderNumber),
+      });
+    }
 
     // Enforce 24-hour lead time for 1st Birthday, Wedding, and Eggless cakes (or 1h for normal fresh bakes)
     const scheduleCheck = validateDeliverySchedule(
@@ -87,18 +157,34 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Idempotency: if this exact checkout attempt already created an order,
-    // return the existing order instead of creating a duplicate.
+    // Persistent DB Idempotency: if this exact checkout attempt already created an order,
+    // return the existing order instead of creating a duplicate (survives Vercel cold starts).
     if (idempotencyKey) {
-      const existing = await orderStore.getByIdempotencyKey(idempotencyKey);
-      if (existing && existing.razorpayOrderId) {
+      const dbExisting = await prisma.order.findUnique({
+        where: { idempotencyKey },
+        include: { payment: true },
+      });
+      if (dbExisting && dbExisting.payment?.razorpayOrderId) {
         return NextResponse.json<CreateOrderResponse>({
           success: true,
-          orderId: existing.id,
-          razorpayOrderId: existing.razorpayOrderId,
-          amount: Math.round(existing.total * 100),
+          orderId: dbExisting.orderNumber,
+          razorpayOrderId: dbExisting.payment.razorpayOrderId,
+          amount: Math.round(Number(dbExisting.totalAmount) * 100),
           currency: "INR",
           keyId: getRazorpayPublicKeyId(),
+          accessToken: createOrderAccessToken(dbExisting.orderNumber),
+        });
+      }
+      const memExisting = await orderStore.getByIdempotencyKey(idempotencyKey);
+      if (memExisting && memExisting.razorpayOrderId) {
+        return NextResponse.json<CreateOrderResponse>({
+          success: true,
+          orderId: memExisting.id,
+          razorpayOrderId: memExisting.razorpayOrderId,
+          amount: Math.round(memExisting.total * 100),
+          currency: "INR",
+          keyId: getRazorpayPublicKeyId(),
+          accessToken: createOrderAccessToken(memExisting.id),
         });
       }
     }
@@ -120,6 +206,17 @@ export async function POST(req: NextRequest) {
     const orderId = generateOrderId();
     const amountInPaise = Math.round(priced.total * 100);
 
+    if (!Number.isFinite(amountInPaise) || amountInPaise < 100) {
+      return NextResponse.json<ApiError>(
+        {
+          success: false,
+          error: "Order amount must be at least ₹1 (100 paise) for online payment.",
+          code: "INVALID_AMOUNT",
+        },
+        { status: 400 }
+      );
+    }
+
     if (!isRazorpayConfigured()) {
       return NextResponse.json<ApiError>(
         {
@@ -132,17 +229,59 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const diag = getRazorpayDiagnostics();
+    if (!diag.publicKeyMatches) {
+      console.warn("[create-order] NEXT_PUBLIC_RAZORPAY_KEY_ID does not match RAZORPAY_KEY_ID:", diag);
+    }
+
     const razorpay = getRazorpayClient();
-    const razorpayOrder = await razorpay.orders.create({
-      amount: amountInPaise,
-      currency: "INR",
-      receipt: orderId,
-      notes: {
-        orderId,
-        customerName: customer.fullName,
-        customerPhone: customer.phone,
-      },
-    });
+    let razorpayOrder;
+    try {
+      razorpayOrder = await razorpay.orders.create({
+        amount: amountInPaise,
+        currency: "INR",
+        receipt: orderId,
+        notes: {
+          orderId,
+          customerName: customer.fullName,
+          customerPhone: customer.phone,
+        },
+      });
+    } catch (rzpErr: unknown) {
+      const errObj = rzpErr as {
+        statusCode?: number;
+        error?: { code?: string; description?: string };
+      };
+      const statusCode = errObj?.statusCode;
+      if (statusCode === 401) {
+        console.error("[create-order] Razorpay 401 authentication failure:", {
+          ...diag,
+          errorCode: errObj?.error?.code,
+          errorDescription: errObj?.error?.description,
+        });
+        return NextResponse.json<ApiError>(
+          {
+            success: false,
+            error: "Razorpay authentication failed. Please verify API credentials.",
+            code: "RAZORPAY_AUTH_FAILED",
+          },
+          { status: 401 }
+        );
+      }
+      console.error("[create-order] Razorpay API error:", {
+        ...diag,
+        statusCode,
+        error: errObj?.error || rzpErr,
+      });
+      return NextResponse.json<ApiError>(
+        {
+          success: false,
+          error: "Payment gateway error while creating order. Please try again.",
+          code: "RAZORPAY_API_ERROR",
+        },
+        { status: 500 }
+      );
+    }
 
     const now = new Date().toISOString();
     const cleanInstructions = parsed.data.specialInstructions || parsed.data.deliveryNotes;
@@ -181,6 +320,12 @@ export async function POST(req: NextRequest) {
     await orderStore.create(order);
     if (idempotencyKey) {
       await orderStore.registerIdempotencyKey(idempotencyKey, orderId);
+      await prisma.order
+        .updateMany({
+          where: { orderNumber: orderId, idempotencyKey: null },
+          data: { idempotencyKey },
+        })
+        .catch(() => {});
     }
 
     return NextResponse.json<CreateOrderResponse>({
@@ -190,6 +335,7 @@ export async function POST(req: NextRequest) {
       amount: amountInPaise,
       currency: "INR",
       keyId: getRazorpayPublicKeyId(),
+      accessToken: createOrderAccessToken(orderId),
     });
   } catch (err: any) {
     console.error("[create-order] error:", err);

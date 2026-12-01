@@ -619,21 +619,21 @@ export function generateInvoicePdf(order: Order): Uint8Array {
   doc.setTextColor(0, 0, 0);
   doc.text(order.paymentStatus || "PENDING", cardBX + 62, y + 56);
 
-  if (order.deliveryPartnerName) {
+  if (order.razorpayPaymentId) {
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(70, 70, 70);
+    doc.text("Transaction ID:", cardBX, y + 68);
+    doc.setFont("courier", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(0, 0, 0);
+    doc.text(order.razorpayPaymentId, cardBX + 62, y + 68);
+  } else if (order.deliveryPartnerName) {
     doc.setFont("helvetica", "normal");
     doc.setTextColor(70, 70, 70);
     doc.text("Delivered by:", cardBX, y + 68);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(0, 0, 0);
     doc.text(`${order.deliveryPartnerName} ${order.deliveryPartnerPhone ? `(${order.deliveryPartnerPhone})` : ""}`, cardBX + 62, y + 68);
-  } else if (order.razorpayPaymentId) {
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(70, 70, 70);
-    doc.text("Transaction ID:", cardBX, y + 68);
-    doc.setFont("courier", "normal");
-    doc.setFontSize(7.5);
-    doc.setTextColor(0, 0, 0);
-    doc.text(order.razorpayPaymentId, cardBX + 62, y + 68);
   }
 
   y += cardHeight + 12;

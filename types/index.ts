@@ -170,6 +170,7 @@ export interface CreateOrderResponse {
   amount: number; // in paise
   currency: string;
   keyId: string;
+  accessToken: string;
 }
 
 export interface VerifyPaymentRequest {

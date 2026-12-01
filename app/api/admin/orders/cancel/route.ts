@@ -3,13 +3,13 @@ import { getAuthenticatedAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getNeonSql } from "@/lib/neon";
 import { orderStore } from "@/lib/orders";
-import { isRazorpayConfigured, createRazorpayRefund } from "@/lib/razorpay";
 import { sendOrderCancelledEmail } from "@/lib/email";
+import { publishAdminOrderEvent } from "@/lib/ably";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// POST /api/admin/orders/cancel — Cancel order (COD: direct cancel, GPAY/Razorpay: cancel + refund)
+// POST /api/admin/orders/cancel — Cancel order cleanly (no automated Razorpay refund)
 export async function POST(req: NextRequest) {
   try {
     const admin = await getAuthenticatedAdmin(req);
@@ -85,60 +85,11 @@ export async function POST(req: NextRequest) {
     }
 
     const paymentMethod = (order.payment?.paymentMethod || "COD").toUpperCase();
-    const isCod = paymentMethod === "COD" || paymentMethod.includes("CASH");
     const totalAmount = Number(order.totalAmount);
     const cancelReason = reason ? reason.trim() : "Cancelled by admin";
-    const paymentId = order.payment?.razorpayPaymentId || null;
-
-    let refundDetails: any = null;
-    let paymentStatusToSet = "CANCELLED";
-    let successMessage = "";
-
-    // 2. Handle GPAY / Online Payment Refund
-    if (!isCod) {
-      if (isRazorpayConfigured()) {
-        if (!paymentId) {
-          return NextResponse.json(
-            {
-              success: false,
-              error: `Cannot issue Razorpay refund: Order #${order.orderNumber} does not have a linked Razorpay Payment ID.`,
-            },
-            { status: 400 }
-          );
-        }
-
-        try {
-          console.log(`[Cancel & Refund] Initiating live Razorpay refund for Order #${order.orderNumber}, Payment ${paymentId}, Amount ₹${totalAmount}...`);
-          const refund = await createRazorpayRefund(paymentId, {
-            amountInRupees: totalAmount,
-            notes: {
-              orderNumber: order.orderNumber,
-              reason: cancelReason,
-            },
-          });
-          refundDetails = refund;
-          paymentStatusToSet = "REFUNDED";
-          successMessage = `Order #${order.orderNumber} cancelled and ₹${totalAmount} successfully refunded via Razorpay (Refund ID: ${refund.id || "OK"})!`;
-        } catch (rfErr: any) {
-          console.error("❌ [Cancel & Refund] Razorpay refund error:", rfErr);
-          return NextResponse.json(
-            {
-              success: false,
-              error: `Razorpay Refund Failed: ${rfErr.error?.description || rfErr.message || "Gateway rejection"}`,
-            },
-            { status: 502 }
-          );
-        }
-      } else {
-        // Razorpay keys not yet configured in .env
-        paymentStatusToSet = "REFUND_PENDING";
-        successMessage = `Order #${order.orderNumber} cancelled. Refund marked as REFUND_PENDING. (Add your RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET to .env for live automated gateway refunds.)`;
-      }
-    } else {
-      // COD Order — Direct cancellation
-      paymentStatusToSet = "CANCELLED";
-      successMessage = `COD Order #${order.orderNumber} cancelled successfully.`;
-    }
+    const currentPaymentStatus = (order.payment?.paymentStatus || "PENDING").toUpperCase();
+    const paymentStatusToSet = currentPaymentStatus === "PAID" ? "PAID" : "PAYMENT_FAILED";
+    const successMessage = `Order #${order.orderNumber} cancelled successfully.`;
 
     // 3. Update Neon Postgres Database
     try {
@@ -174,11 +125,10 @@ export async function POST(req: NextRequest) {
         },
       });
       if (order.payment) {
-        const prismaPaymentStatus = paymentStatusToSet === "REFUNDED" ? "REFUNDED" : "PAYMENT_FAILED";
         await prisma.payment.update({
           where: { id: order.payment.id },
           data: {
-            paymentStatus: prismaPaymentStatus as any,
+            paymentStatus: paymentStatusToSet as any,
           },
         });
       }
@@ -189,9 +139,13 @@ export async function POST(req: NextRequest) {
     // 6. Update In-Memory Order Store
     await orderStore.update(order.orderNumber, {
       orderStatus: "CANCELLED",
-      paymentStatus: (paymentStatusToSet === "REFUNDED" ? "REFUNDED" : "PAYMENT_FAILED") as any,
+      paymentStatus: paymentStatusToSet as any,
       cancellationReason: cancelReason,
       cancelledAt: new Date().toISOString(),
+    });
+    void publishAdminOrderEvent("order.cancelled", {
+      orderId: order.orderNumber,
+      status: "CANCELLED",
     });
 
     // 7. Send Proper Customer Cancellation Email with Reason & Refund Timing
@@ -235,8 +189,8 @@ export async function POST(req: NextRequest) {
           paymentMethod,
           totalAmount,
           cancellationReason: cancelReason,
-          refundStatus: paymentStatusToSet,
-          refundId: refundDetails?.id || null,
+          refundStatus: "CANCELLED",
+          refundId: null,
           items: formattedItems,
         });
 
@@ -258,7 +212,6 @@ export async function POST(req: NextRequest) {
       orderNumber: order.orderNumber,
       status: "CANCELLED",
       paymentStatus: paymentStatusToSet,
-      refundDetails,
       emailSent,
     });
   } catch (error: any) {

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { orderStore } from "@/lib/orders";
 import { generateInvoiceHtml, generateInvoicePdf } from "@/lib/invoice";
 import { rateLimit } from "@/lib/rate-limit";
+import { getAuthenticatedAdmin } from "@/lib/auth";
+import { verifyOrderAccessToken } from "@/lib/order-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +20,12 @@ export async function GET(
   try {
     const { id } = await params;
     const orderId = decodeURIComponent(id);
+    const { searchParams } = new URL(req.url);
+    const token = searchParams.get("token") || req.headers.get("x-order-token");
+    const isAdmin = Boolean(await getAuthenticatedAdmin(req));
+    if (!isAdmin && !verifyOrderAccessToken(orderId, token)) {
+      return new NextResponse("Unauthorized", { status: 403 });
+    }
     const order = await orderStore.get(orderId);
 
     if (!order) {
@@ -31,7 +39,6 @@ export async function GET(
       );
     }
 
-    const { searchParams } = new URL(req.url);
     const isDownload = searchParams.get("download") === "1";
     const format = searchParams.get("format");
 

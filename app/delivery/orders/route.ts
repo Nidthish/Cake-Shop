@@ -142,6 +142,7 @@ export async function GET(req: NextRequest) {
             FROM orders o
             LEFT JOIN payments p ON p.order_id = o.id
             LEFT JOIN order_items i ON i.order_id = o.id
+            WHERE o.status != 'CANCELLED'
             GROUP BY o.id, p.id
             ORDER BY o.created_at DESC
             LIMIT ${limit}
@@ -209,7 +210,7 @@ export async function GET(req: NextRequest) {
             FROM orders o
             LEFT JOIN payments p ON p.order_id = o.id
             LEFT JOIN order_items i ON i.order_id = o.id
-            WHERE (${statusParam} = 'ALL' OR o.status = ${statusParam})
+            WHERE (${statusParam} = 'ALL' AND o.status != 'CANCELLED' OR o.status = ${statusParam})
               AND (
                 o.order_number ILIKE ${pattern} OR
                 o.customer_name ILIKE ${pattern} OR
@@ -272,6 +273,8 @@ export async function GET(req: NextRequest) {
     const whereClause: any = {};
     if (statusParam !== "ALL") {
       whereClause.status = statusParam;
+    } else {
+      whereClause.status = { not: "CANCELLED" };
     }
     if (searchParam) {
       whereClause.OR = [

@@ -8,47 +8,144 @@ import type { Order } from "@/types";
 function SuccessContent() {
   const params = useSearchParams();
   const orderId = params.get("orderId");
+  const queryToken = params.get("token");
+  const queryPaymentId = params.get("paymentId");
   const [order, setOrder] = useState<Order | null>(null);
+  const [accessToken, setAccessToken] = useState<string>(queryToken || "");
   const [loading, setLoading] = useState(true);
+  const [reconciling, setReconciling] = useState(false);
+  const [accessDenied, setAccessDenied] = useState(false);
   const [copied, setCopied] = useState(false);
   const [autoDownloaded, setAutoDownloaded] = useState(false);
   const downloadedRef = useRef(false);
+  const reconciledRef = useRef(false);
+
+  const transactionId = order?.razorpayPaymentId || queryPaymentId || undefined;
+  const isCod = order?.paymentMethod === "COD";
+  const isConfirmedPaid = Boolean(
+    order && (isCod || order.paymentStatus === "PAID")
+  );
+  const isPaymentFailed = Boolean(order && !isCod && order.paymentStatus === "PAYMENT_FAILED");
+  const isPaymentPending = Boolean(
+    order && !isCod && !isConfirmedPaid && !isPaymentFailed
+  );
+
+  async function fetchOrderStatus(tok: string) {
+    if (!orderId) return null;
+    const tokenQuery = tok ? `?token=${encodeURIComponent(tok)}` : "";
+    const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}${tokenQuery}`, {
+      cache: "no-store",
+    });
+    if (res.status === 403 || res.status === 401) {
+      setAccessDenied(true);
+      return null;
+    }
+    const data = await res.json();
+    if (data.success && data.order) {
+      setOrder(data.order);
+      return data.order as Order;
+    }
+    return null;
+  }
+
+  async function handleReconcile(tok = accessToken) {
+    if (!orderId) return;
+    setReconciling(true);
+    try {
+      const res = await fetch("/api/razorpay/reconcile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, accessToken: tok }),
+      });
+      if (res.ok) {
+        await fetchOrderStatus(tok);
+      }
+    } finally {
+      setReconciling(false);
+    }
+  }
 
   useEffect(() => {
     if (!orderId) {
       setLoading(false);
       return;
     }
-    fetch(`/api/orders/${orderId}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success && data.order) {
-          setOrder(data.order);
+    let resolvedToken = queryToken || "";
+    if (!resolvedToken) {
+      try {
+        const raw = localStorage.getItem("lollipop_pending_payment");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.orderId === orderId && parsed?.accessToken) {
+            resolvedToken = parsed.accessToken;
+          }
+        }
+      } catch {}
+    }
+    setAccessToken(resolvedToken);
+
+    fetchOrderStatus(resolvedToken)
+      .then(async (loaded) => {
+        if (
+          loaded &&
+          loaded.paymentMethod !== "COD" &&
+          loaded.paymentStatus !== "PAID" &&
+          loaded.paymentStatus !== "PAYMENT_FAILED" &&
+          !reconciledRef.current
+        ) {
+          reconciledRef.current = true;
+          await handleReconcile(resolvedToken);
         }
       })
       .finally(() => setLoading(false));
-  }, [orderId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderId, queryToken]);
 
-  // Auto-download invoice once order data is ready
+  // Auto-download PDF receipt ONLY once order is confirmed/paid
   useEffect(() => {
-    if (order && !downloadedRef.current) {
-      downloadedRef.current = true;
-      const timer = setTimeout(() => {
-        try {
-          const link = document.createElement("a");
-          link.href = `/api/orders/${order.id}/invoice?download=1`;
-          link.setAttribute("download", `Lollipop-Invoice-${order.id}.pdf`);
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          setAutoDownloaded(true);
-        } catch {
-          // Handled gracefully
-        }
-      }, 700);
-      return () => clearTimeout(timer);
-    }
-  }, [order]);
+    if (!order || !isConfirmedPaid || downloadedRef.current) return;
+    downloadedRef.current = true;
+    let cancelled = false;
+
+    const triggerDownload = async () => {
+      const tokParam = accessToken ? `&token=${encodeURIComponent(accessToken)}` : "";
+      const invoiceUrl = `/api/orders/${encodeURIComponent(order.id)}/invoice?download=1${tokParam}`;
+      const filename = `Lollipop-Invoice-${order.id}.pdf`;
+      try {
+        const res = await fetch(invoiceUrl, { cache: "no-store" });
+        if (!res.ok) throw new Error("Failed to fetch invoice PDF");
+        const blob = await res.blob();
+        if (cancelled) return;
+        const blobUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = blobUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+        setAutoDownloaded(true);
+      } catch {
+        if (cancelled) return;
+        const link = document.createElement("a");
+        link.href = invoiceUrl;
+        link.setAttribute("download", filename);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setAutoDownloaded(true);
+      }
+    };
+
+    const timer = setTimeout(() => {
+      void triggerDownload();
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [order, isConfirmedPaid, accessToken]);
 
   function copyOtp() {
     if (!order?.deliveryOtp) return;
@@ -59,12 +156,14 @@ function SuccessContent() {
 
   function handleManualDownload() {
     if (!order) return;
-    window.location.href = `/api/orders/${order.id}/invoice?download=1`;
+    const tokParam = accessToken ? `&token=${encodeURIComponent(accessToken)}` : "";
+    window.location.href = `/api/orders/${encodeURIComponent(order.id)}/invoice?download=1${tokParam}`;
   }
 
   function handlePrintInvoice() {
     if (!order) return;
-    window.open(`/api/orders/${order.id}/invoice`, "_blank");
+    const tokParam = accessToken ? `?token=${encodeURIComponent(accessToken)}` : "";
+    window.open(`/api/orders/${encodeURIComponent(order.id)}/invoice${tokParam}`, "_blank");
   }
 
   return (
@@ -72,14 +171,82 @@ function SuccessContent() {
       <div className="max-w-3xl mx-auto space-y-6">
         
         {/* Banner Card */}
+        {accessDenied ? (
+          <div className="bg-white rounded-3xl border border-rose-200 p-8 shadow-xl text-center space-y-4">
+            <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#1C0D0A]">
+              Order Access Restricted
+            </h1>
+            <p className="text-sm text-[#5C524E]">
+              Please open this order confirmation from the device and browser used during checkout.
+            </p>
+            <Link href="/" className="btn-primary inline-flex py-3 px-6 text-xs font-bold uppercase tracking-wider">
+              Return Home
+            </Link>
+          </div>
+        ) : isPaymentPending ? (
+          <div className="bg-white rounded-3xl border border-amber-300 p-8 shadow-xl text-center space-y-4">
+            <div className="w-20 h-20 bg-amber-100 border border-amber-300 rounded-full flex items-center justify-center mx-auto text-3xl text-amber-700">
+              ⏳
+            </div>
+            <div>
+              <span className="inline-block bg-amber-50 text-amber-800 border border-amber-200 font-mono text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-2">
+                Order ID: {orderId}
+              </span>
+              <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#1C0D0A]">
+                Payment Verification in Progress
+              </h1>
+              <p className="text-sm text-[#5C524E] mt-1 max-w-md mx-auto">
+                Payment verification in progress. Please do not pay again. If you just completed payment in Google Pay or UPI, click below to check the latest status.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleReconcile()}
+              disabled={reconciling}
+              className="btn-primary inline-flex items-center gap-2 py-3 px-6 text-xs font-bold uppercase tracking-wider cursor-pointer"
+            >
+              {reconciling ? "Checking Razorpay Status..." : "Check Payment Status"}
+            </button>
+          </div>
+        ) : isPaymentFailed ? (
+          <div className="bg-white rounded-3xl border border-rose-300 p-8 shadow-xl text-center space-y-4">
+            <div className="w-20 h-20 bg-rose-100 border border-rose-300 rounded-full flex items-center justify-center mx-auto text-3xl text-rose-700">
+              ✕
+            </div>
+            <div>
+              <span className="inline-block bg-rose-50 text-rose-800 border border-rose-200 font-mono text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-2">
+                Order ID: {orderId}
+              </span>
+              <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#1C0D0A]">
+                Payment Not Completed
+              </h1>
+              <p className="text-sm text-[#5C524E] mt-1">
+                Your previous payment attempt failed. You can safely retry payment for this order.
+              </p>
+            </div>
+            <Link
+              href={`/order/failed?orderId=${encodeURIComponent(orderId || "")}${accessToken ? `&token=${encodeURIComponent(accessToken)}` : ""}`}
+              className="btn-primary inline-flex items-center gap-2 py-3 px-6 text-xs font-bold uppercase tracking-wider"
+            >
+              Retry Payment
+            </Link>
+          </div>
+        ) : (
         <div className="bg-white rounded-3xl border border-[#E6C184]/40 p-8 shadow-xl text-center space-y-4">
           <div className="w-20 h-20 bg-emerald-100 border border-emerald-300 rounded-full flex items-center justify-center mx-auto text-4xl shadow-inner text-emerald-600">
             ✓
           </div>
           <div>
-            <span className="inline-block bg-[#802B52]/10 text-[#802B52] border border-[#802B52]/20 font-mono text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-2">
-              Order ID: {orderId || "Confirmed"}
-            </span>
+            <div className="flex flex-wrap items-center justify-center gap-2 mb-2">
+              <span className="inline-block bg-[#802B52]/10 text-[#802B52] border border-[#802B52]/20 font-mono text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider">
+                Order ID: {orderId || "Confirmed"}
+              </span>
+              {transactionId && (
+                <span className="inline-block bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-xs font-bold px-3 py-1 rounded-full tracking-wider">
+                  Txn ID: {transactionId}
+                </span>
+              )}
+            </div>
             <h1 className="font-display font-bold text-3xl sm:text-4xl text-[#1C0D0A]">
               Thank You! Your Order is Confirmed
             </h1>
@@ -101,9 +268,10 @@ function SuccessContent() {
             </div>
           )}
         </div>
+        )}
 
         {/* Prominent Delivery OTP Card */}
-        {order && (
+        {order && isConfirmedPaid && (
           <div className="bg-gradient-to-r from-[#FFFDF9] via-[#FFF8EE] to-[#FFFDF9] border-2 border-dashed border-[#D4AF37] rounded-3xl p-6 sm:p-8 shadow-sm text-center relative overflow-hidden">
             <div className="flex items-center justify-center gap-2 mb-2">
               <span className="text-xs uppercase font-extrabold tracking-widest text-[#802B52]">
@@ -140,7 +308,7 @@ function SuccessContent() {
         )}
 
         {/* Quick Action Buttons: Download & Print Invoice */}
-        {order && (
+        {order && isConfirmedPaid && (
           <div className="bg-white rounded-2xl border border-[#E6C184]/40 p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="text-xs text-[#5C524E] text-center sm:text-left">
               <strong className="text-[#1C0D0A] block">Official PDF Tax Invoice Receipt</strong>
@@ -182,6 +350,18 @@ function SuccessContent() {
                 </span>
                 <div><strong>Order ID:</strong> <span className="font-mono text-[#802B52]">{order.id}</span></div>
                 <div><strong>Payment Method:</strong> {order.paymentMethod === "COD" ? "Cash / Pay on Delivery" : "Prepaid Online (Razorpay)"}</div>
+                {transactionId && (
+                  <div>
+                    <strong>Transaction ID:</strong>{" "}
+                    <span className="font-mono font-semibold text-[#1C0D0A]">{transactionId}</span>
+                  </div>
+                )}
+                {order.razorpayOrderId && (
+                  <div>
+                    <strong>Razorpay Order ID:</strong>{" "}
+                    <span className="font-mono text-[#5C524E]">{order.razorpayOrderId}</span>
+                  </div>
+                )}
                 <div>
                   <strong>Payment Status:</strong>{" "}
                   <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${order.paymentStatus === "PAID" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>

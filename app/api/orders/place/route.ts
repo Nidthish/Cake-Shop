@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { priceOrder, PricingError, COD_MIN_SUBTOTAL } from "@/lib/pricing";
 import { orderStore, generateOrderId, generateDeliveryOtp } from "@/lib/orders";
 import { sendOrderConfirmationEmail } from "@/lib/email";
+import { publishAdminOrderEvent } from "@/lib/ably";
+import { createOrderAccessToken } from "@/lib/order-auth";
 import { validateDeliverySchedule } from "@/lib/preparation-time";
 import type { Order, ApiError } from "@/types";
 
@@ -127,6 +129,7 @@ export async function POST(req: NextRequest) {
 
     // Store in OrderStore (Memory & Neon Database)
     await orderStore.create(order);
+    void publishAdminOrderEvent("order.created", { orderId: order.id, status: order.orderStatus });
 
     // Trigger real-time customer email confirmation (awaited with timeout to prevent serverless freeze)
     try {
@@ -143,6 +146,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       orderId: order.id,
+      accessToken: createOrderAccessToken(order.id),
       order,
     });
   } catch (error: any) {

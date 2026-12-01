@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { orderStore } from "@/lib/orders";
 import { rateLimit } from "@/lib/rate-limit";
+import { getAuthenticatedAdmin } from "@/lib/auth";
+import { verifyOrderAccessToken } from "@/lib/order-auth";
 import type { ApiError } from "@/types";
 
 export const runtime = "nodejs";
@@ -16,6 +18,17 @@ export async function GET(
   }
 
   const { id } = await params;
+  const token =
+    new URL(req.url).searchParams.get("token") ||
+    req.headers.get("x-order-token");
+  const isAdmin = Boolean(await getAuthenticatedAdmin(req));
+  if (!isAdmin && !verifyOrderAccessToken(id, token)) {
+    return NextResponse.json<ApiError>(
+      { success: false, error: "Unauthorized access to order.", code: "UNAUTHORIZED" },
+      { status: 403 }
+    );
+  }
+
   const order = await orderStore.get(id);
 
   if (!order) {

@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Product } from "@/types";
 import { useCart } from "@/components/cart/CartProvider";
@@ -74,10 +74,11 @@ export default function ProductDetailClient({
     product.category
   );
   const isInquiryOnly = isInquiryOnlyCategory(product.category);
-  const isBento = product.category === "bento-cake";
+  const catLower = (product.category || "").toLowerCase();
+  const isNoEgglessCategory =
+    catLower.includes("snack") || catLower.includes("dry") || catLower.includes("bento");
   const showEggPreference =
-    isInquiryOnly ||
-    (isCakeCategory && (isBento ? product.egglessAvailable === true : product.egglessAvailable !== false));
+    !isNoEgglessCategory && (isInquiryOnly || (isCakeCategory && product.egglessAvailable !== false));
 
   const [eggless, setEggless] = useState<boolean>(() => {
     if (!showEggPreference) return false;
@@ -97,6 +98,16 @@ export default function ProductDetailClient({
   const [modalMode, setModalMode] = useState<"whatsapp" | "submitted" | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [showDeliveryInfo, setShowDeliveryInfo] = useState(false);
+  const [isImageModalOpen, setIsImageModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isImageModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsImageModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isImageModalOpen]);
 
   const effectiveFlavour =
     selectedFlavour === "Other (Specify Flavour)"
@@ -307,15 +318,20 @@ export default function ProductDetailClient({
 
         {/* Main 2-Column Product Showcase */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
-          {/* Left: Product Image */}
+          {/* Left: Product Image (click to reveal full photo) */}
           <div className="w-full">
-            <div className="relative aspect-square w-full rounded-[16px] overflow-hidden bg-[#F5EDE8] border border-[#EBC9C4]/60">
+            <button
+              type="button"
+              onClick={() => setIsImageModalOpen(true)}
+              className="group relative aspect-square w-full rounded-[16px] overflow-hidden bg-[#F5EDE8] border border-[#EBC9C4]/60 cursor-zoom-in block focus:outline-none focus:ring-2 focus:ring-[#A71349]"
+              aria-label={`View full photo of ${product.name}`}
+            >
               <img
                 src={displayImage}
                 alt={product.name}
                 width={1024}
                 height={1024}
-                className="w-full h-full object-cover object-[center_35%]"
+                className="w-full h-full object-cover object-[center_35%] group-hover:scale-[1.02] transition-transform duration-300"
                 onError={(e) => {
                   const fallback = getDummyFallbackImage(product);
                   if ((e.target as HTMLImageElement).src !== fallback) {
@@ -323,23 +339,27 @@ export default function ProductDetailClient({
                   }
                 }}
               />
-            </div>
+              <span className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-xs text-[#7A4232] border border-[#EBC9C4] rounded-full px-3 py-1.5 text-[11px] font-semibold flex items-center gap-1 shadow-sm opacity-90 group-hover:opacity-100 transition-opacity">
+                <span className="material-symbols-outlined text-sm">zoom_in</span>
+                <span>View Full Photo</span>
+              </span>
+            </button>
           </div>
 
           {/* Right: Purchase Panel */}
           <div className="flex flex-col">
-            <h1 className="font-display font-semibold text-3xl sm:text-[38px] text-[#7A4232] leading-tight mb-2">
+            <h1 className="font-display font-semibold text-3xl sm:text-[38px] text-[#36130D] leading-tight mb-2">
               {product.name}
             </h1>
 
-            <p className="text-[#75534F] text-sm leading-relaxed mb-5">
+            <p className="text-[#4A251D] text-sm leading-relaxed mb-5">
               {product.description}
             </p>
 
             {/* Price + Soft Pink Pill (Standard orderable items only) */}
             {!isInquiryOnly && (
               <div className="flex flex-wrap items-center gap-3 mb-6">
-                <span className="font-sans font-semibold text-2xl sm:text-[26px] text-[#7A4232]">
+                <span className="font-sans font-semibold text-2xl sm:text-[26px] text-[#36130D]">
                   ₹{price.toLocaleString("en-IN")}
                 </span>
                 {hasDiscount && (
@@ -361,7 +381,7 @@ export default function ProductDetailClient({
             {/* Choose Weight (Standard orderable items only) */}
             {!isInquiryOnly && (
               <div className="mb-5">
-                <p className="text-xs font-semibold text-[#7A4232] mb-2">Choose weight</p>
+                <p className="text-xs font-bold text-[#36130D] mb-2">Choose weight</p>
                 <div className="flex flex-wrap gap-2.5">
                   {variants.map((v, idx) => {
                     const isSelected = idx === variantIdx;
@@ -373,7 +393,7 @@ export default function ProductDetailClient({
                         className={`px-4 py-2 rounded-[10px] text-xs sm:text-sm border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
                           isSelected
                             ? "bg-[#FFF0F5] border-[#A71349] text-[#A71349] font-semibold"
-                            : "bg-white border-[#EBC9C4] text-[#7A4232] hover:bg-[#FAE6E6] font-medium"
+                            : "bg-white border-[#D6B8B3] text-[#36130D] hover:bg-[#FAE6E6] font-medium"
                         }`}
                       >
                         {isSelected && (
@@ -390,7 +410,7 @@ export default function ProductDetailClient({
             {/* Cake Preference */}
             {showEggPreference && (
               <div className="mb-5">
-                <p className="text-xs font-semibold text-[#7A4232] mb-2">Cake preference</p>
+                <p className="text-xs font-bold text-[#36130D] mb-2">Cake preference</p>
                 <div className="flex flex-wrap gap-2.5">
                   <button
                     type="button"
@@ -398,7 +418,7 @@ export default function ProductDetailClient({
                     className={`px-4 py-2 rounded-[10px] text-xs sm:text-sm border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
                       !eggless
                         ? "bg-[#FFF0F5] border-[#A71349] text-[#A71349] font-semibold"
-                        : "bg-white border-[#EBC9C4] text-[#7A4232] hover:bg-[#FAE6E6] font-medium"
+                        : "bg-white border-[#D6B8B3] text-[#36130D] hover:bg-[#FAE6E6] font-medium"
                     }`}
                   >
                     {!eggless && (
@@ -412,7 +432,7 @@ export default function ProductDetailClient({
                     className={`px-4 py-2 rounded-[10px] text-xs sm:text-sm border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
                       eggless
                         ? "bg-[#FFF0F5] border-[#A71349] text-[#A71349] font-semibold"
-                        : "bg-white border-[#EBC9C4] text-[#7A4232] hover:bg-[#FAE6E6] font-medium"
+                        : "bg-white border-[#D6B8B3] text-[#36130D] hover:bg-[#FAE6E6] font-medium"
                     }`}
                   >
                     {eggless && (
@@ -430,7 +450,7 @@ export default function ProductDetailClient({
                 <div className="mb-5">
                   <label
                     htmlFor="inquiry-flavour-select"
-                    className="block text-xs font-semibold text-[#7A4232] mb-2"
+                    className="block text-xs font-bold text-[#36130D] mb-2"
                   >
                     Cake flavour varieties
                   </label>
@@ -443,7 +463,7 @@ export default function ProductDetailClient({
                         setSelectedFlavour(val);
                         if (val !== "Other (Specify Flavour)") setCustomFlavour("");
                       }}
-                      className="w-full appearance-none bg-white border border-[#EBC9C4] focus:border-[#A71349] focus:ring-2 focus:ring-[#A71349]/15 rounded-[10px] pl-3.5 pr-10 py-2.5 min-h-[44px] text-xs sm:text-sm font-medium text-[#7A4232] outline-none cursor-pointer transition-colors"
+                      className="w-full appearance-none bg-white border border-[#D6B8B3] focus:border-[#A71349] focus:ring-2 focus:ring-[#A71349]/15 rounded-[10px] pl-3.5 pr-10 py-2.5 min-h-[44px] text-xs sm:text-sm font-semibold text-[#36130D] outline-none cursor-pointer transition-colors"
                     >
                       {INQUIRY_FLAVOURS.map((flavour) => (
                         <option key={flavour} value={flavour}>
@@ -456,13 +476,13 @@ export default function ProductDetailClient({
                     </span>
                   </div>
                   {selectedFlavour === "Other (Specify Flavour)" && (
-                    <div className="mt-2.5 flex items-center w-full sm:max-w-md border border-[#EBC9C4] focus-within:border-[#A71349] focus-within:ring-2 focus-within:ring-[#A71349]/15 bg-white rounded-[10px] px-3.5 py-2.5 min-h-[44px] transition-colors">
+                    <div className="mt-2.5 flex items-center w-full sm:max-w-md border border-[#D6B8B3] focus-within:border-[#A71349] focus-within:ring-2 focus-within:ring-[#A71349]/15 bg-white rounded-[10px] px-3.5 py-2.5 min-h-[44px] transition-colors">
                       <input
                         type="text"
                         value={customFlavour}
                         onChange={(e) => setCustomFlavour(e.target.value)}
                         placeholder="Type your preferred cake flavour..."
-                        className="w-full bg-transparent text-xs sm:text-sm text-[#7A4232] placeholder-[#9C8B84] outline-none"
+                        className="w-full bg-transparent text-xs sm:text-sm font-medium text-[#36130D] placeholder-[#6E504B] outline-none"
                       />
                     </div>
                   )}
@@ -472,7 +492,7 @@ export default function ProductDetailClient({
                 <div className="mb-6">
                   <label
                     htmlFor="inquiry-budget-select"
-                    className="block text-xs font-semibold text-[#7A4232] mb-2"
+                    className="block text-xs font-bold text-[#36130D] mb-2"
                   >
                     Your budget
                   </label>
@@ -485,7 +505,7 @@ export default function ProductDetailClient({
                         setSelectedBudget(val);
                         if (val !== "Custom budget") setCustomBudget("");
                       }}
-                      className="w-full appearance-none bg-white border border-[#EBC9C4] focus:border-[#A71349] focus:ring-2 focus:ring-[#A71349]/15 rounded-[10px] pl-3.5 pr-10 py-2.5 min-h-[44px] text-xs sm:text-sm font-medium text-[#7A4232] outline-none cursor-pointer transition-colors"
+                      className="w-full appearance-none bg-white border border-[#D6B8B3] focus:border-[#A71349] focus:ring-2 focus:ring-[#A71349]/15 rounded-[10px] pl-3.5 pr-10 py-2.5 min-h-[44px] text-xs sm:text-sm font-semibold text-[#36130D] outline-none cursor-pointer transition-colors"
                     >
                       {BUDGET_PRESETS.map((preset) => (
                         <option key={preset} value={preset}>
@@ -498,7 +518,7 @@ export default function ProductDetailClient({
                     </span>
                   </div>
                   {selectedBudget === "Custom budget" && (
-                    <div className="mt-2.5 flex items-center gap-2 w-full sm:max-w-md border border-[#EBC9C4] focus-within:border-[#A71349] focus-within:ring-2 focus-within:ring-[#A71349]/15 bg-white rounded-[10px] px-3.5 py-2.5 min-h-[44px] transition-colors">
+                    <div className="mt-2.5 flex items-center gap-2 w-full sm:max-w-md border border-[#D6B8B3] focus-within:border-[#A71349] focus-within:ring-2 focus-within:ring-[#A71349]/15 bg-white rounded-[10px] px-3.5 py-2.5 min-h-[44px] transition-colors">
                       <span className="text-sm font-semibold text-[#A71349]">₹</span>
                       <input
                         type="text"
@@ -506,19 +526,19 @@ export default function ProductDetailClient({
                         value={customBudget}
                         onChange={(e) => setCustomBudget(e.target.value)}
                         placeholder="Enter your custom budget (e.g. 5500)"
-                        className="w-full bg-transparent text-xs sm:text-sm text-[#7A4232] placeholder-[#9C8B84] outline-none"
+                        className="w-full bg-transparent text-xs sm:text-sm font-medium text-[#36130D] placeholder-[#6E504B] outline-none"
                       />
                     </div>
                   )}
                 </div>
 
                 {/* Customer Details & Direct Request Submission */}
-                <form onSubmit={handleSubmitInquiry} className="mb-4 space-y-3 bg-white border border-[#EBC9C4] rounded-[12px] p-4">
+                <form onSubmit={handleSubmitInquiry} className="mb-4 space-y-3 bg-white border border-[#D6B8B3] rounded-[12px] p-4">
                   <div className="space-y-1">
-                    <p className="text-xs font-semibold text-[#7A4232]">
+                    <p className="text-xs font-bold text-[#36130D]">
                       Send request directly to our bakery
                     </p>
-                    <p className="text-[11px] text-[#75534F] leading-relaxed">
+                    <p className="text-[11px] text-[#4A251D] leading-relaxed">
                       Name, mobile number, and email are required. All updates (approval, updated budget quote, or cancellation) will be sent directly to your email.
                     </p>
                   </div>
@@ -529,7 +549,7 @@ export default function ProductDetailClient({
                       value={inquiryName}
                       onChange={(e) => setInquiryName(e.target.value)}
                       placeholder="Your Name *"
-                      className="w-full border border-[#EBC9C4] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm text-[#7A4232] placeholder-[#9C8B84] outline-none"
+                      className="w-full border border-[#D6B8B3] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm font-medium text-[#36130D] placeholder-[#6E504B] outline-none"
                     />
                     <input
                       type="tel"
@@ -537,7 +557,7 @@ export default function ProductDetailClient({
                       value={inquiryPhone}
                       onChange={(e) => setInquiryPhone(e.target.value)}
                       placeholder="Mobile Number *"
-                      className="w-full border border-[#EBC9C4] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm text-[#7A4232] placeholder-[#9C8B84] outline-none"
+                      className="w-full border border-[#D6B8B3] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm font-medium text-[#36130D] placeholder-[#6E504B] outline-none"
                     />
                     <input
                       type="email"
@@ -545,13 +565,13 @@ export default function ProductDetailClient({
                       value={inquiryEmail}
                       onChange={(e) => setInquiryEmail(e.target.value)}
                       placeholder="Email *"
-                      className="w-full border border-[#EBC9C4] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm text-[#7A4232] placeholder-[#9C8B84] outline-none"
+                      className="w-full border border-[#D6B8B3] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm font-medium text-[#36130D] placeholder-[#6E504B] outline-none"
                     />
                     <input
                       type="date"
                       value={inquiryDate}
                       onChange={(e) => setInquiryDate(e.target.value)}
-                      className="w-full border border-[#EBC9C4] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm text-[#7A4232] outline-none"
+                      className="w-full border border-[#D6B8B3] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm font-medium text-[#36130D] outline-none"
                     />
                   </div>
                   <textarea
@@ -559,7 +579,7 @@ export default function ProductDetailClient({
                     value={inquiryNotes}
                     onChange={(e) => setInquiryNotes(e.target.value)}
                     placeholder="Weight / tiers / message on cake or any special notes (optional)"
-                    className="w-full border border-[#EBC9C4] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm text-[#7A4232] placeholder-[#9C8B84] outline-none resize-none"
+                    className="w-full border border-[#D6B8B3] focus:border-[#A71349] rounded-[8px] px-3 py-2 text-xs sm:text-sm font-medium text-[#36130D] placeholder-[#6E504B] outline-none resize-none"
                   />
 
                   {inquirySuccessId ? (
@@ -688,6 +708,42 @@ export default function ProductDetailClient({
         whatsappUrl={inquiryWhatsappUrl}
         onClose={() => setModalMode(null)}
       />
+
+      {/* Full Photo Lightbox Modal */}
+      {isImageModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsImageModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={product.name}
+        >
+          <button
+            type="button"
+            onClick={() => setIsImageModalOpen(false)}
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/95 hover:bg-white text-[#1C0D0A] font-bold text-lg flex items-center justify-center shadow-lg cursor-pointer"
+            aria-label="Close full photo"
+          >
+            ✕
+          </button>
+          <div
+            className="relative max-w-4xl max-h-[90vh] w-full flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={displayImage}
+              alt={product.name}
+              className="max-w-full max-h-[88vh] w-auto h-auto object-contain rounded-2xl shadow-2xl bg-white"
+              onError={(e) => {
+                const fallback = getDummyFallbackImage(product);
+                if ((e.target as HTMLImageElement).src !== fallback) {
+                  (e.target as HTMLImageElement).src = fallback;
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

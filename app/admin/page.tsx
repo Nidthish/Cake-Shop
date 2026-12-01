@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import AdminOrdersRealtime from "@/components/admin/AdminOrdersRealtime";
 
 interface AdminUser {
   id: string;
@@ -67,6 +68,7 @@ interface OrderAdmin {
   status: string;
   paymentStatus: string;
   paymentMethod: string;
+  razorpayPaymentId?: string | null;
   deliveryPartnerName?: string | null;
   deliveryPartnerPhone?: string | null;
   deliveryOtp?: string | null;
@@ -87,7 +89,6 @@ const PRIMARY_CATEGORIES = [
   { slug: "bento-cake", name: "Bento Cakes" },
   { slug: "wedding-cakes", name: "Wedding Cakes" },
   { slug: "first-birthday", name: "1st Birthday Cakes" },
-  { slug: "custom-cake", name: "Customized Cakes" },
 ];
 
 const DEFAULT_SUBCATEGORIES_BY_CATEGORY: Record<string, string[]> = {
@@ -384,7 +385,7 @@ export default function AdminPage() {
 
     products.forEach((p) => {
       const cat = p.category || "";
-      if (cat && !existingSlugs.has(cat)) {
+      if (cat && cat !== "custom-cake" && !existingSlugs.has(cat)) {
         list.push({
           slug: cat,
           name: p.categoryName || cat,
@@ -431,8 +432,7 @@ export default function AdminPage() {
   const [egglessAvailable, setEgglessAvailable] = useState<boolean>(true);
   const isCakeCategory = ["cakes", "bento-cake", "wedding-cakes", "first-birthday", "custom-cake"].includes(categorySlug);
   const [variants, setVariants] = useState<VariantInput[]>([
-    { name: "0.5kg", price: 450, weightValue: 0.5, weightUnit: "kg", isEggless: true, serves: "4-6 Servings", offer: "", isOffer1kgFree: false },
-    { name: "1kg", price: 850, weightValue: 1.0, weightUnit: "kg", isEggless: true, serves: "8-10 Servings", offer: "", isOffer1kgFree: false },
+    { name: "", price: 0, weightValue: 0, weightUnit: "kg", isEggless: true, serves: "", offer: "", isOffer1kgFree: false },
   ]);
 
   // Special Offer Form State
@@ -510,22 +510,41 @@ export default function AdminPage() {
     try {
       await fetch("/api/admin/auth/logout", { method: "POST" });
     } catch (err) { }
+    loadedTabsRef.current.clear();
     setIsAuthenticated(false);
     setAdminUser(null);
     setLoginPassword("");
   }
 
+  const loadedTabsRef = useRef<Set<string>>(new Set());
+
+  async function loadTabData(tab: typeof activeTab, force = false) {
+    if (!force && loadedTabsRef.current.has(tab)) return;
+    loadedTabsRef.current.add(tab);
+    if (tab === "orders") {
+      await fetchOrders(ordersDateFilter, activeSearchQuery);
+    } else if (tab === "custom-cakes") {
+      await fetchCustomRequests();
+    } else if (tab === "sales") {
+      await fetchSalesOrders(salesDateFilter);
+    } else if (tab === "products") {
+      await fetchProducts();
+    } else if (tab === "users") {
+      await fetchAdminUsers();
+    }
+  }
+
   async function loadDashboardData() {
     setLoading(true);
-    await Promise.all([
-      fetchProducts(),
-      fetchOrders("today", ""),
-      fetchSalesOrders("today"),
-      fetchAdminUsers(),
-      fetchCustomRequests(),
-    ]);
+    await loadTabData(activeTab, true);
     setLoading(false);
   }
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    void loadTabData(activeTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, activeTab]);
 
   async function fetchCustomRequests() {
     setCustomRequestsLoading(true);
@@ -851,23 +870,25 @@ export default function AdminPage() {
   // Cancel order modal state & handler
   const [cancellingOrder, setCancellingOrder] = useState<OrderAdmin | null>(null);
   const [cancelReasonInput, setCancelReasonInput] = useState("");
+  const [cancelError, setCancelError] = useState("");
   const [isCancelSubmitting, setIsCancelSubmitting] = useState(false);
+  const [cancelBanner, setCancelBanner] = useState<{
+    orderNumber: string;
+    message: string;
+  } | null>(null);
 
   function handleCancelOrder(order: OrderAdmin) {
     setCancellingOrder(order);
-    const isCod = isCodOrder(order);
-    setCancelReasonInput(
-      isCod ? "Customer requested cancellation" : "Customer requested cancellation & refund"
-    );
+    setCancelError("");
+    setCancelReasonInput("Customer requested cancellation");
   }
 
   async function handleConfirmCancel() {
     if (!cancellingOrder) return;
     const order = cancellingOrder;
-    const reason =
-      cancelReasonInput.trim() ||
-      (isCodOrder(order) ? "Cancelled by admin" : "Customer requested cancellation & refund");
+    const reason = cancelReasonInput.trim() || "Cancelled by admin";
 
+    setCancelError("");
     setIsCancelSubmitting(true);
     try {
       const res = await fetch("/api/admin/orders/cancel", {
@@ -880,30 +901,43 @@ export default function AdminPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        alert(data.message || "Order cancelled successfully and email sent to customer.");
-        setOrders((prev) =>
-          prev.map((o) =>
+        setCancelBanner({
+          orderNumber: order.orderNumber,
+          message: data.message || "Order cancelled successfully.",
+        });
+        setOrders((prev) => {
+          const updated = prev.map((o) =>
             o.id === order.id || o.orderNumber === order.orderNumber
-              ? { ...o, status: "CANCELLED", paymentStatus: data.paymentStatus || "CANCELLED" }
+              ? { ...o, status: "CANCELLED", paymentStatus: data.paymentStatus || o.paymentStatus }
               : o
-          )
-        );
+          );
+          return [...updated].sort((a, b) => {
+            const aCanc = a.status === "CANCELLED" ? 1 : 0;
+            const bCanc = b.status === "CANCELLED" ? 1 : 0;
+            if (aCanc !== bCanc) return aCanc - bCanc;
+            return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+          });
+        });
         if (
           selectedOrderModal &&
           (selectedOrderModal.id === order.id || selectedOrderModal.orderNumber === order.orderNumber)
         ) {
           setSelectedOrderModal((prev) =>
-            prev ? { ...prev, status: "CANCELLED", paymentStatus: data.paymentStatus || "CANCELLED" } : null
+            prev
+              ? { ...prev, status: "CANCELLED", paymentStatus: data.paymentStatus || prev.paymentStatus }
+              : null
           );
         }
         setCancellingOrder(null);
         fetchOrders();
-        fetchSalesOrders();
+        if (loadedTabsRef.current.has("sales")) {
+          fetchSalesOrders();
+        }
       } else {
-        alert(data.error || "Failed to cancel order.");
+        setCancelError(data.error || "Failed to cancel order.");
       }
-    } catch (err: any) {
-      alert("Cancellation error: " + err.message);
+    } catch (err: unknown) {
+      setCancelError("Cancellation error: " + (err instanceof Error ? err.message : "Network error"));
     } finally {
       setIsCancelSubmitting(false);
     }
@@ -1197,8 +1231,7 @@ export default function AdminPage() {
     setOfferBuyVariant("1kg");
     setOfferFreeVariant("0.5kg");
     setVariants([
-      { name: "0.5kg", price: 450, weightValue: 0.5, weightUnit: "kg", isEggless: true, serves: "4-6 Servings", offer: "", isOffer1kgFree: false },
-      { name: "1kg", price: 850, weightValue: 1.0, weightUnit: "kg", isEggless: true, serves: "8-10 Servings", offer: "", isOffer1kgFree: false },
+      { name: "", price: 0, weightValue: 0, weightUnit: "kg", isEggless: true, serves: "", offer: "", isOffer1kgFree: false },
     ]);
     setShowAddModal(true);
   }
@@ -1445,16 +1478,23 @@ export default function AdminPage() {
     e.preventDefault();
     setSaving(true);
     try {
+      const isNoEgglessCategory =
+        ["snacks", "dry-cakes", "bento-cake"].includes(categorySlug) ||
+        categorySlug.includes("snack") ||
+        categorySlug.includes("dry") ||
+        categorySlug.includes("bento");
+      const isNoVariantCakeCategory = ["first-birthday", "wedding-cakes", "custom-cake"].includes(
+        categorySlug
+      );
       const isCakeCategory = ["cakes", "bento-cake", "wedding-cakes", "first-birthday", "custom-cake"].includes(categorySlug);
-      const isInquiryOnly = categorySlug === "first-birthday" || categorySlug === "wedding-cakes";
-      const finalEgglessAvailable = isCakeCategory ? egglessAvailable : false;
+      const finalEgglessAvailable = isCakeCategory && !isNoEgglessCategory;
 
-      const updatedVariants = isInquiryOnly
+      const updatedVariants = isNoVariantCakeCategory
         ? []
         : variants.map((v) => ({
             ...v,
-            offer: isCakeCategory ? (v.offer || "").trim() : undefined,
-            isOffer1kgFree: false,
+            isEggless: finalEgglessAvailable ? Boolean(v.isEggless) : false,
+            offer: v.offer ? v.offer.trim() : undefined,
           }));
 
       const productId = editingProduct ? editingProduct.id : String(Date.now());
@@ -1602,7 +1642,9 @@ export default function AdminPage() {
       if (data.success) {
         setAlertMessage("Order status updated.");
         fetchOrders(ordersDateFilter, activeSearchQuery);
-        fetchSalesOrders(salesDateFilter);
+        if (loadedTabsRef.current.has("sales")) {
+          fetchSalesOrders(salesDateFilter);
+        }
       }
     } catch (err) {
       alert("Failed to update order status.");
@@ -2515,40 +2557,45 @@ export default function AdminPage() {
                       key={o.id}
                       className="bg-white border border-[#E6DBCE] rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-sm hover:shadow-md hover:border-[#802B52]/40 transition-all"
                     >
-                      {/* Card Top Header */}
-                      <div className="flex items-center justify-between pb-3 border-b border-[#E6DBCE]/70">
-                        <span className="font-mono text-xs font-bold text-[#802B52] bg-[#FAF5EE] border border-[#E6DBCE] px-2.5 py-1 rounded-lg">
-                          {o.orderNumber}
-                        </span>
+                      {/* 1. Order ID & 3. Paid / Not Paid */}
+                      <div className="flex items-start justify-between border-b border-[#E6DBCE]/60 pb-2.5">
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-[#7A6B72] tracking-wider block">1. Order ID</span>
+                          <span className="font-mono font-bold text-[#802B52] text-sm">
+                            {o.orderNumber}
+                          </span>
+                          {o.deliveryOtp && (
+                            <span className="ml-2 font-mono text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                              OTP: {o.deliveryOtp}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-right">
-                          <span className="text-[10px] text-[#7A6B72] block font-medium uppercase">Total</span>
-                          <span className="font-extrabold text-base text-[#802B52]">
-                            ₹{o.totalAmount}
+                          {(o.paymentStatus || "").toUpperCase() === "PAID" ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                              PAID
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                              NOT PAID
+                            </span>
+                          )}
+                          <span className="block text-[10px] text-[#7A6B72] font-semibold mt-0.5 uppercase">
+                            {o.paymentMethod || "COD"}
                           </span>
                         </div>
                       </div>
 
-                      {/* Customer & Delivery Schedule Grid */}
-                      <div className="grid grid-cols-2 gap-2.5 text-xs">
-                        <div className="bg-[#FAF5EE]/50 border border-[#E6DBCE]/60 rounded-xl p-2.5">
-                          <p className="text-[10px] uppercase font-bold text-[#7A6B72] tracking-wider">Customer</p>
-                          <p className="font-bold text-[#2D2327] mt-0.5 truncate">{o.customerName}</p>
-                          {o.customerPhone && (
-                            <a href={`tel:${o.customerPhone}`} className="text-[#802B52] font-semibold text-[11px] hover:underline block mt-0.5">
-                              {o.customerPhone}
-                            </a>
-                          )}
-                          <p className="text-[10px] text-[#7A6B72] mt-1 line-clamp-2">{o.streetAddress}, {o.city} - {o.pincode}</p>
-                        </div>
-
-                        <div className="bg-[#FAF5EE]/50 border border-[#E6DBCE]/60 rounded-xl p-2.5">
-                          <p className="text-[10px] uppercase font-bold text-[#7A6B72] tracking-wider">Delivery Schedule</p>
+                      {/* 2. Time & Date */}
+                      <div className="bg-[#FAF5EE]/50 border border-[#E6DBCE]/60 rounded-xl p-2.5 flex items-center justify-between text-xs">
+                        <div>
+                          <p className="text-[10px] uppercase font-bold text-[#7A6B72] tracking-wider">2. Time &amp; Date</p>
                           <p className="font-bold text-[#5B1E38] mt-0.5">{o.deliveryDate}</p>
-                          <p className="text-[11px] font-bold text-[#802B52] mt-0.5">{o.deliveryTimeSlot}</p>
                         </div>
+                        <p className="text-xs font-bold text-[#802B52]">{o.deliveryTimeSlot}</p>
                       </div>
 
-                      {/* Items & Details Clickable Box (Only Cake Count) */}
+                      {/* 4. Item Details */}
                       <div className="bg-[#FAF5EE]/60 border border-[#E6DBCE] rounded-xl p-3">
                         <button
                           type="button"
@@ -2556,21 +2603,16 @@ export default function AdminPage() {
                           className="w-full text-left flex items-center justify-between group cursor-pointer"
                         >
                           <div>
-                            <span className="text-[10px] uppercase font-bold text-[#7A6B72] tracking-wider block">Items &amp; Details</span>
+                            <span className="text-[10px] uppercase font-bold text-[#7A6B72] tracking-wider block">4. Item Details</span>
                             <span className="font-extrabold text-sm text-[#1C0D0A] group-hover:text-[#802B52] block mt-0.5">
                               {(() => {
                                 const count = o.items?.reduce((sum: number, it: any) => sum + (it.quantity || 1), 0) || o.items?.length || 0;
-                                return `${count} ${count === 1 ? "Cake" : "Cakes"}`;
+                                return `${count} ${count === 1 ? "Item" : "Items"} · ₹${o.totalAmount}`;
                               })()}
                             </span>
                             <span className="text-[11px] text-[#802B52] font-semibold underline block mt-0.5">
-                              Tap to view items &amp; remarks
+                              Tap to view item details
                             </span>
-                            {(o.specialInstructions || o.deliveryNotes || o.cakeMessage) && (
-                              <span className="text-[9.5px] font-bold text-[#802B52] bg-[#FAF0F2] border border-[#802B52]/20 px-1.5 py-0.5 rounded mt-1 inline-block">
-                                Remarks/Notes attached
-                              </span>
-                            )}
                           </div>
                           <span className="material-symbols-outlined text-xl text-[#802B52] group-hover:translate-x-0.5 transition-transform">
                             open_in_new
@@ -2648,122 +2690,113 @@ export default function AdminPage() {
                 {/* DESKTOP TABLE VIEW FOR ORDERS */}
                 <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#FAF5EE] border-b border-[#E6DBCE] text-[#5B1E38] font-bold uppercase">
+                    <thead className="bg-[#FAF5EE] border-b border-[#E6DBCE] text-[#5B1E38] font-bold uppercase tracking-wider">
                       <tr>
-                        <th className="py-3 px-4">Order ID</th>
-                        <th className="py-3 px-4">Customer Details</th>
-                        <th className="py-3 px-4">Delivery Schedule</th>
-                        <th className="py-3 px-4">Items &amp; Details</th>
-                        <th className="py-3 px-4">Delivery Partner</th>
-                        <th className="py-3 px-4">Total Amount</th>
-                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3.5 px-4">Order ID</th>
+                        <th className="py-3.5 px-4">Time &amp; Date</th>
+                        <th className="py-3.5 px-4">Paid / Not Paid</th>
+                        <th className="py-3.5 px-4">Item Details</th>
+                        <th className="py-3.5 px-4">Cancel Order</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E6DBCE]">
-                      {orders.map((o) => (
-                        <tr key={o.id} className="hover:bg-[#FDFBF7]">
-                          <td className="py-4 px-4 font-mono font-bold text-[#802B52]">
-                            {o.orderNumber}
-                            {o.deliveryOtp && (
-                              <div className="mt-1 font-mono text-[10px] text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded inline-block">
-                                OTP: {o.deliveryOtp}
+                      {orders.map((o) => {
+                        const isPaid = (o.paymentStatus || "").toUpperCase() === "PAID";
+                        const itemCount =
+                          o.items?.reduce((sum: number, it: any) => sum + (it.quantity || 1), 0) ||
+                          o.items?.length ||
+                          0;
+                        return (
+                          <tr key={o.id} className="hover:bg-[#FDFBF7] transition-colors">
+                            {/* 1. Order ID */}
+                            <td className="py-4 px-4 font-mono font-bold text-[#802B52]">
+                              <div className="text-xs font-bold">{o.orderNumber}</div>
+                              {o.deliveryOtp && (
+                                <div className="mt-1 font-mono text-[10px] text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded inline-block">
+                                  OTP: {o.deliveryOtp}
+                                </div>
+                              )}
+                            </td>
+
+                            {/* 2. Time and Date */}
+                            <td className="py-4 px-4">
+                              <div className="font-bold text-[#1C0D0A]">{o.deliveryDate}</div>
+                              <div className="text-[11px] font-semibold text-[#802B52] mt-0.5">
+                                {o.deliveryTimeSlot}
                               </div>
-                            )}
-                          </td>
-                          <td className="py-4 px-4">
-                            <div className="font-bold text-[#2D2327]">{o.customerName}</div>
-                            <div className="text-[11px] text-[#7A6B72]">{o.customerPhone}</div>
-                            <div className="text-[11px] text-[#7A6B72]">{o.customerEmail}</div>
-                            <div className="text-[10px] text-[#7A6B72] mt-1 line-clamp-1">{o.streetAddress}, {o.city}</div>
-                          </td>
-                          <td className="py-4 px-4">
-                            <div className="font-semibold text-[#5B1E38]">{o.deliveryDate}</div>
-                            <div className="text-[11px] font-bold text-[#802B52] mt-0.5">{o.deliveryTimeSlot}</div>
-                          </td>
-                          <td className="py-4 px-4">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedOrderModal(o)}
-                              className="px-3.5 py-2 rounded-xl border border-[#E6DBCE] bg-[#FAF5EE] hover:bg-[#F3E8DC] hover:border-[#802B52]/40 text-left flex items-center justify-between gap-3 shadow-2xs group cursor-pointer transition-all w-full max-w-[210px]"
-                              title="Click to view full products ordered, cake remarks and customer texted details"
-                            >
-                              <div>
-                                <span className="font-extrabold text-xs block text-[#1C0D0A] group-hover:text-[#802B52]">
-                                  {(() => {
-                                    const count = o.items?.reduce((sum: number, it: any) => sum + (it.quantity || 1), 0) || o.items?.length || 0;
-                                    return `${count} ${count === 1 ? "Cake" : "Cakes"}`;
-                                  })()}
-                                </span>
-                                <span className="text-[10px] text-[#7A6B72] font-medium block">
-                                  View items &amp; remarks
-                                </span>
-                                {(o.specialInstructions || o.deliveryNotes || o.cakeMessage) && (
-                                  <span className="text-[9.5px] font-bold text-[#802B52] bg-[#FAF0F2] border border-[#802B52]/20 px-1.5 py-0.5 rounded mt-1 inline-block">
-                                    Remarks/Notes attached
+                            </td>
+
+                            {/* 3. Paid or Not Paid */}
+                            <td className="py-4 px-4">
+                              <div className="flex flex-col items-start gap-1">
+                                {isPaid ? (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                                    PAID
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+                                    NOT PAID
                                   </span>
                                 )}
-                              </div>
-                              <span className="material-symbols-outlined text-base text-[#802B52] transition-transform group-hover:translate-x-0.5">
-                                open_in_new
-                              </span>
-                            </button>
-                          </td>
-                          <td className="py-4 px-4">
-                            {o.status === "DELIVERED" ? (
-                              <div className="space-y-1">
-                                <div className="font-bold text-emerald-800 text-[11px] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded inline-block">
-                                  Delivered {o.deliveryPartnerName ? `by ${o.deliveryPartnerName}` : ""}
-                                </div>
-                                {o.deliveryPartnerPhone && (
-                                  <div className="text-[10px] text-[#7A6B72]">{o.deliveryPartnerPhone}</div>
-                                )}
-                                {o.deliveredAt && (
-                                  <div className="text-[9px] text-gray-500">
-                                    {new Date(o.deliveredAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
-                                  </div>
-                                )}
-                              </div>
-                            ) : o.deliveryPartnerName ? (
-                              <div className="space-y-1">
-                                <div className="font-bold text-[#5B1E38] text-[11px] bg-amber-50 border border-amber-200 px-2 py-0.5 rounded inline-block">
-                                  {o.status === "OUT_FOR_DELIVERY" ? "Out: " : ""}{o.deliveryPartnerName}
-                                </div>
-                                {o.deliveryPartnerPhone && (
-                                  <div className="text-[10px] text-[#7A6B72]">{o.deliveryPartnerPhone}</div>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="text-[11px] text-gray-400 italic">Open to all delivery partners</span>
-                            )}
-                          </td>
-                          <td className="py-4 px-4 font-bold text-[#802B52]">₹{o.totalAmount}</td>
-                          <td className="py-4 px-4">
-                            <div className="flex items-center min-w-[130px]">
-                              {o.status === "DELIVERED" ? (
-                                <span className="px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap">
-                                  <span className="material-symbols-outlined text-sm text-emerald-600">check_circle</span>
-                                  <span>Order Delivered</span>
+                                <span className="text-[10.5px] font-semibold text-[#7A6B72] uppercase">
+                                  {o.paymentMethod || "COD"} · ₹{o.totalAmount}
                                 </span>
-                              ) : o.status === "CANCELLED" ? (
-                                <span className="px-3 py-1.5 rounded-xl text-xs font-bold text-rose-800 bg-rose-50 border border-rose-300 flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap">
-                                  <span className="material-symbols-outlined text-sm text-rose-600">cancel</span>
-                                  <span>Order Cancelled</span>
+                              </div>
+                            </td>
+
+                            {/* 4. Item Details */}
+                            <td className="py-4 px-4">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedOrderModal(o)}
+                                className="px-3.5 py-2 rounded-xl border border-[#E6DBCE] bg-[#FAF5EE] hover:bg-[#F3E8DC] hover:border-[#802B52]/40 text-left flex items-center justify-between gap-3 shadow-2xs group cursor-pointer transition-all w-full max-w-[230px]"
+                                title="Click to view products, egg/eggless, offers, and prices"
+                              >
+                                <div>
+                                  <span className="font-bold text-xs block text-[#1C0D0A] group-hover:text-[#802B52]">
+                                    {itemCount} {itemCount === 1 ? "Item" : "Items"} to Deliver
+                                  </span>
+                                  <span className="text-[10.5px] text-[#7A6B72] font-medium block">
+                                    View Item Details
+                                  </span>
+                                </div>
+                                <span className="material-symbols-outlined text-base text-[#802B52] transition-transform group-hover:translate-x-0.5">
+                                  open_in_new
                                 </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handleCancelOrder(o)}
-                                  className="px-3 py-1.5 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap"
-                                  title="Cancel order and notify customer via email"
-                                >
-                                  <span className="material-symbols-outlined text-sm">cancel</span>
-                                  <span>Cancel Order</span>
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                              </button>
+                            </td>
+
+                            {/* 5. Cancel Order */}
+                            <td className="py-4 px-4">
+                              <div className="flex items-center min-w-[130px]">
+                                {o.status === "DELIVERED" ? (
+                                  <span className="px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap">
+                                    <span className="material-symbols-outlined text-sm text-emerald-600">check_circle</span>
+                                    <span>Order Delivered</span>
+                                  </span>
+                                ) : o.status === "CANCELLED" ? (
+                                  <span className="px-3 py-1.5 rounded-xl text-xs font-bold text-rose-800 bg-rose-50 border border-rose-300 flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap">
+                                    <span className="material-symbols-outlined text-sm text-rose-600">cancel</span>
+                                    <span>Order Cancelled</span>
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCancelOrder(o)}
+                                    className="px-3 py-1.5 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap"
+                                    title="Cancel order and notify customer via email"
+                                  >
+                                    <span className="material-symbols-outlined text-sm">cancel</span>
+                                    <span>Cancel Order</span>
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -3195,22 +3228,15 @@ export default function AdminPage() {
                       <td className="py-4 px-4 font-mono text-[#802B52]">{u.email}</td>
                       <td className="py-4 px-4 text-[#5C524E]">{u.phone || "—"}</td>
                       <td className="py-4 px-4">
-                        {u.id === adminUser?.id ? (
-                          <span className="inline-block px-2.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800">
-                            Super Admin
-                          </span>
-                        ) : (
-                          <select
-                            value={u.role}
-                            onChange={(e) => handleChangeUserRole(u.id, e.target.value)}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[#E6DBCE] bg-[#FAF5EE] text-[#5B1E38] cursor-pointer outline-none"
-                          >
-                            <option value="SUPERADMIN">Super Admin</option>
-                            <option value="ADMIN">Admin</option>
-                            <option value="STAFF">Staff</option>
-                            <option value="RIDER">Delivery Rider (Mobile App Only)</option>
-                          </select>
-                        )}
+                        <span className="inline-block px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#FAF5EE] border border-[#E6DBCE] text-[#1C0D0A]">
+                          {u.role === "SUPERADMIN"
+                            ? "Super Admin"
+                            : u.role === "RIDER"
+                            ? "Delivery Rider (Mobile App Only)"
+                            : u.role === "STAFF"
+                            ? "Staff"
+                            : "Admin"}
+                        </span>
                       </td>
                       <td className="py-4 px-4">
                         <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-800">
@@ -3389,12 +3415,8 @@ export default function AdminPage() {
                     onChange={(e) => {
                       const newCat = e.target.value;
                       setCategorySlug(newCat);
-                      if (newCat === "__NEW_CAT__") {
-                        setSubCategory("__NEW__");
-                      } else {
-                        const firstSub = (DEFAULT_SUBCATEGORIES_BY_CATEGORY[newCat] || ["General"])[0] || "General";
-                        setSubCategory(firstSub);
-                      }
+                      const firstSub = (DEFAULT_SUBCATEGORIES_BY_CATEGORY[newCat] || ["General"])[0] || "General";
+                      setSubCategory(firstSub);
                     }}
                     className="w-full px-3 py-2 border border-[#E6DBCE] rounded-xl bg-white text-xs sm:text-sm focus:outline-none focus:border-[#802B52]"
                   >
@@ -3403,7 +3425,6 @@ export default function AdminPage() {
                         {cat.name}
                       </option>
                     ))}
-                    <option value="__NEW_CAT__">+ Add New Category...</option>
                   </select>
                 </div>
 
@@ -3423,36 +3444,6 @@ export default function AdminPage() {
                   </select>
                 </div>
               </div>
-
-              {categorySlug === "__NEW_CAT__" && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-[#FAF5EE] rounded-xl border border-[#E6DBCE]">
-                  <div>
-                    <label className="block font-bold text-[#802B52] uppercase mb-1">New Category Name *</label>
-                    <input
-                      type="text"
-                      required
-                      value={customCategoryName}
-                      onChange={(e) => {
-                        setCustomCategoryName(e.target.value);
-                        setCustomCategorySlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)+/g, ""));
-                      }}
-                      placeholder="e.g. Desserts"
-                      className="w-full px-3 py-2 border border-[#E6DBCE] rounded-xl bg-white focus:outline-none focus:border-[#802B52]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-[#802B52] uppercase mb-1">Category Slug (URL code) *</label>
-                    <input
-                      type="text"
-                      required
-                      value={customCategorySlug}
-                      onChange={(e) => setCustomCategorySlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)+/g, ""))}
-                      placeholder="e.g. desserts"
-                      className="w-full px-3 py-2 border border-[#E6DBCE] rounded-xl bg-white focus:outline-none focus:border-[#802B52]"
-                    />
-                  </div>
-                </div>
-              )}
 
               {subCategory === "__NEW__" && (
                 <div>
@@ -3507,33 +3498,16 @@ export default function AdminPage() {
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={imagePreview}
-                          alt="Cake preview"
+                          alt="Product preview"
                           className="w-full h-full object-cover"
                         />
                       </div>
-                      <div className="flex-1 space-y-1.5 text-center sm:text-left">
-                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                            ✓ WebP Format
-                          </span>
-                          {imageMeta && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3E8DB] text-[#5B1E38]">
-                              {imageMeta.width} × {imageMeta.height} px
-                            </span>
-                          )}
-                        </div>
-                        {imageMeta ? (
-                          <p className="text-xs text-gray-600">
-                            Pixel Optimized: <span className="line-through text-gray-400">{imageMeta.originalSizeKb} KB</span> →{" "}
-                            <span className="font-bold text-emerald-700">{imageMeta.webpSizeKb} KB</span>
-                          </p>
-                        ) : (
-                          <p className="text-xs text-gray-500">
-                            Current image preview
-                          </p>
-                        )}
-                        <p className="text-[11px] text-gray-500">
-                          {selectedFile ? "Ready to sync with Cloudflare R2" : "Active product image"}
+                      <div className="flex-1 space-y-1 text-center sm:text-left">
+                        <p className="text-xs font-bold text-[#1C0D0A]">
+                          Current image preview
+                        </p>
+                        <p className="text-xs font-medium text-[#4A3732]">
+                          {selectedFile ? "Ready to save product image" : "Active product image"}
                         </p>
                       </div>
                     </div>
@@ -3552,50 +3526,23 @@ export default function AdminPage() {
                 />
               </div>
 
-              {/* Eggless Option Availability Toggle (Only for Cake Categories) */}
-              {isCakeCategory && (
-                <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      id="eggless-available-checkbox"
-                      checked={egglessAvailable}
-                      onChange={(e) => setEgglessAvailable(e.target.checked)}
-                      className="w-4 h-4 text-emerald-700 rounded border-gray-300 focus:ring-emerald-600 cursor-pointer"
-                    />
-                    <label htmlFor="eggless-available-checkbox" className="text-xs font-bold text-[#1C0D0A] cursor-pointer flex items-center gap-1.5">
-                      <span>Eggless Option Available</span>
-                      <span className="text-[10px] text-[#7A6B72] font-normal">
-                        ({egglessAvailable ? "Customers can choose Eggless or With Egg" : "With Egg only — eggless dropdown hidden from customers"})
-                      </span>
-                    </label>
-                  </div>
-                  <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${egglessAvailable ? "bg-emerald-100 text-emerald-800" : "bg-gray-100 text-gray-700"}`}>
-                    {egglessAvailable ? "Eggless Available" : "Egg Only"}
-                  </span>
-                </div>
-              )}
-
-              {/* Variants Section (hidden for 1st Birthday & Wedding inquiry-only cakes) */}
-              {categorySlug === "first-birthday" || categorySlug === "wedding-cakes" ? (
-                <div className="border border-[#EBC9C4] rounded-xl p-3.5 bg-[#FFF0F5]/60 text-xs text-[#5B1E38] space-y-1">
-                  <span className="font-bold uppercase tracking-wide block">Inquiry-Based Cake (No Fixed Price)</span>
-                  <p className="text-[11px] text-[#7A6B72]">
-                    1st Birthday &amp; Wedding cakes do not use fixed price/weight variants. Customers will view the cake photo and name, then choose Egg/Eggless, Flavour, and Budget inside the cake page to inquire on WhatsApp.
-                  </p>
-                </div>
-              ) : (
-              <div className="border border-[#E6DBCE] rounded-xl p-3 bg-[#FAF5EE] space-y-3">
-                <div className="flex justify-between items-center">
+              {/* Variants Section (omitted for 1st Birthday, Wedding & Customized Cakes) */}
+              {!["first-birthday", "wedding-cakes", "custom-cake"].includes(categorySlug) && (
+              <div className="border border-[#D6C5B8] rounded-xl p-4 bg-[#FAF5EE] space-y-3">
+                <div className="flex justify-between items-center border-b border-[#E6DBCE] pb-2">
                   <div>
-                    <span className="font-bold text-[#5B1E38] uppercase">Variants &amp; Prices</span>
-                    {isCakeCategory && (
-                      <span className="block text-[10px] text-[#7A6B72]">
-                        Enter Size, Price, optional Offer attribute (in black box), and check &apos;Eggless&apos; if the offer applies to eggless cakes
-                      </span>
-                    )}
+                    <span className="font-bold text-xs text-[#1C0D0A] uppercase tracking-wider">
+                      Variants &amp; Prices
+                    </span>
+                    <span className="block text-[11px] font-medium text-[#4A3732] mt-0.5">
+                      Set the size/weight and price for each option
+                    </span>
                   </div>
-                  <button type="button" onClick={handleAddVariantRow} className="text-xs font-bold text-[#802B52]">
+                  <button
+                    type="button"
+                    onClick={handleAddVariantRow}
+                    className="px-3 py-1.5 rounded-lg bg-[#802B52] hover:bg-[#661F40] text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
                     + Add Variant
                   </button>
                 </div>
@@ -3603,62 +3550,42 @@ export default function AdminPage() {
                 {variants.map((v, idx) => (
                   <div
                     key={idx}
-                    className={`bg-white p-2.5 rounded-xl border border-[#E6DBCE] grid gap-2 items-center ${
-                      isCakeCategory
-                        ? "grid-cols-1 sm:grid-cols-12"
-                        : "grid-cols-1 sm:grid-cols-3"
-                    }`}
+                    className="bg-white p-3 rounded-xl border border-[#D6C5B8] flex flex-col sm:flex-row sm:items-end gap-2.5"
                   >
-                    <div className={isCakeCategory ? "sm:col-span-3" : ""}>
+                    <div className="flex-1 min-w-0">
+                      <label className="block text-[11px] font-bold text-[#2D2327] mb-1">
+                        Size / Weight
+                      </label>
                       <input
                         type="text"
                         value={v.name}
-                        placeholder="Size (e.g. 1kg)"
+                        placeholder="e.g. 0.5kg or 1 Piece"
                         onChange={(e) => handleVariantChange(idx, "name", e.target.value)}
-                        className="w-full px-2.5 py-1.5 border border-[#E6DBCE] rounded-lg text-xs"
+                        className="w-full px-3 py-2 border border-[#C9B8AA] rounded-lg text-xs font-semibold text-[#1C0D0A] placeholder-[#8C7B75] bg-white focus:outline-none focus:border-[#802B52]"
                       />
                     </div>
-                    <div className={isCakeCategory ? "sm:col-span-2" : ""}>
+
+                    <div className="flex-1 sm:max-w-[180px] min-w-0">
+                      <label className="block text-[11px] font-bold text-[#2D2327] mb-1">
+                        Price (₹)
+                      </label>
                       <input
                         type="number"
-                        value={v.price}
-                        placeholder="Price (₹)"
+                        value={v.price || ""}
+                        placeholder="Enter price"
                         onChange={(e) => handleVariantChange(idx, "price", parseFloat(e.target.value) || 0)}
-                        className="w-full px-2.5 py-1.5 border border-[#E6DBCE] rounded-lg text-xs"
+                        className="w-full px-3 py-2 border border-[#C9B8AA] rounded-lg text-xs font-semibold text-[#1C0D0A] placeholder-[#8C7B75] bg-white focus:outline-none focus:border-[#802B52]"
                       />
                     </div>
-                    {isCakeCategory && (
-                      <div className="sm:col-span-4">
-                        <input
-                          type="text"
-                          value={v.offer || ""}
-                          placeholder="Offer (e.g. 0.5kg cake, candle)"
-                          onChange={(e) => handleVariantChange(idx, "offer", e.target.value)}
-                          className="w-full px-2.5 py-1.5 bg-[#1C0D0A] text-white placeholder-gray-400 border border-[#1C0D0A] rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#802B52]"
-                        />
-                      </div>
-                    )}
-                    <div className={`flex items-center justify-between gap-1.5 ${isCakeCategory ? "sm:col-span-3" : ""}`}>
-                      <label className="flex items-center gap-1.5 cursor-pointer select-none bg-white border border-[#E6DBCE] px-2.5 py-1.5 rounded-lg text-xs hover:border-[#802B52]/50 transition-colors flex-1" title="Check this if this variant / offer applies to Eggless cakes too">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(v.isEggless)}
-                          onChange={(e) => handleVariantChange(idx, "isEggless", e.target.checked)}
-                          className="w-4 h-4 text-[#802B52] rounded border-[#E6DBCE] focus:ring-[#802B52] accent-[#802B52] cursor-pointer"
-                        />
-                        <span className="font-bold text-[#2D2327] text-[11px] whitespace-nowrap">
-                          🌱 Eggless
-                        </span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveVariantRow(idx)}
-                        className="text-red-500 hover:text-red-700 font-bold px-2 py-1 shrink-0"
-                        title="Remove Variant"
-                      >
-                        ✕
-                      </button>
-                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveVariantRow(idx)}
+                      className="w-9 h-9 rounded-lg border border-[#E6DBCE] hover:border-rose-300 hover:bg-rose-50 text-[#5C524E] hover:text-rose-700 font-bold flex items-center justify-center transition-colors cursor-pointer shrink-0 self-end"
+                      title="Remove Variant"
+                    >
+                      ✕
+                    </button>
                   </div>
                 ))}
               </div>
@@ -3725,183 +3652,212 @@ export default function AdminPage() {
             </div>
 
             {/* Modal Scrollable Body */}
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-5 text-xs text-[#2D2327]">
-              {/* Customer & Delivery Schedule Info */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#FAF5EE]/50 border border-[#E6DBCE]/70 rounded-2xl p-3.5">
-                <div className="space-y-1">
-                  <span className="text-[10px] uppercase font-bold text-[#7A6B72] tracking-wider block">Customer Details</span>
-                  <p className="font-bold text-sm text-[#1C0D0A]">{selectedOrderModal.customerName}</p>
-                  {selectedOrderModal.customerPhone && (
-                    <p className="text-xs">
-                      Phone:{" "}
-                      <a href={`tel:${selectedOrderModal.customerPhone}`} className="text-[#802B52] font-semibold hover:underline">
-                        {selectedOrderModal.customerPhone}
-                      </a>
-                    </p>
-                  )}
-                  {selectedOrderModal.customerEmail && (
-                    <p className="text-xs text-[#7A6B72]">{selectedOrderModal.customerEmail}</p>
-                  )}
-                  <p className="text-[11px] text-[#5C524E] pt-1">
-                    {selectedOrderModal.streetAddress}, {selectedOrderModal.city} - {selectedOrderModal.pincode}
-                  </p>
-                </div>
-
-                <div className="space-y-1 sm:border-l sm:border-[#E6DBCE]/70 sm:pl-3.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#E6DBCE]/60">
-                  <span className="text-[10px] uppercase font-bold text-[#7A6B72] tracking-wider block">Delivery Schedule &amp; Rider</span>
-                  <p className="text-xs font-semibold text-[#5B1E38]">
-                    Date: <span className="font-bold text-[#1C0D0A]">{selectedOrderModal.deliveryDate}</span>
-                  </p>
-                  <p className="text-xs font-semibold text-[#802B52]">
-                    Slot: <span className="font-bold">{selectedOrderModal.deliveryTimeSlot}</span>
-                  </p>
-                  {selectedOrderModal.deliveryPartnerName && (
-                    <p className="text-xs text-[#5C524E]">
-                      Rider: <span className="font-semibold text-[#1C0D0A]">{selectedOrderModal.deliveryPartnerName}</span>
-                      {selectedOrderModal.deliveryPartnerPhone && ` (${selectedOrderModal.deliveryPartnerPhone})`}
-                    </p>
-                  )}
-                  {selectedOrderModal.deliveryOtp && (
-                    <div className="pt-1 flex items-center gap-1.5">
-                      <span className="text-[11px] text-[#7A6B72] font-semibold">Delivery OTP:</span>
-                      <span className="font-mono font-bold text-xs text-[#802B52] bg-white border border-[#E6DBCE] px-2 py-0.5 rounded shadow-2xs">
-                        {selectedOrderModal.deliveryOtp} {selectedOrderModal.deliveryOtpVerified && "✓"}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Products Ordered Section */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-xs uppercase tracking-wider text-[#5B1E38]">
-                    Products Ordered ({selectedOrderModal.items?.length || 0})
-                  </h4>
-                  <span className="text-[11px] font-semibold text-[#7A6B72]">
-                    Total Cakes: {selectedOrderModal.items?.reduce((sum: number, it: any) => sum + (it.quantity || 1), 0) || selectedOrderModal.items?.length || 0}
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-5 text-sm text-[#1C0D0A] bg-white">
+              {/* Clean Key-Value Order Info Rows */}
+              <div className="divide-y divide-[#E6DBCE]/80 border-b border-[#E6DBCE]">
+                <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-baseline">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C524E]">
+                    USER NAME
+                  </span>
+                  <span className="sm:col-span-2 font-bold text-[#1C0D0A]">
+                    {selectedOrderModal.customerName}
                   </span>
                 </div>
 
-                <div className="space-y-2">
-                  {selectedOrderModal.items?.map((item: any, idx: number) => (
-                    <div key={idx} className="bg-[#FAF5EE]/40 border border-[#E6DBCE] rounded-xl p-3 space-y-2">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                        <div>
-                          <span className="font-extrabold text-xs sm:text-sm text-[#1C0D0A]">
-                            <span className="text-[#802B52] font-black mr-1">{item.quantity}x</span>
-                            {item.productName}
-                            {item.variantName ? ` (${item.variantName})` : ""}
-                          </span>
-                        </div>
-                        <div className="text-right">
-                          <span className="font-bold text-xs sm:text-sm text-[#802B52]">
-                            ₹{item.lineTotal || (item.unitPrice * item.quantity)}
-                          </span>
-                          <span className="text-[10px] text-[#7A6B72] block">
-                            (₹{item.unitPrice} each)
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                        <span
-                          className={`px-2 py-0.5 rounded-md font-bold ${item.isEggless
-                              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                              : "bg-amber-50 text-amber-900 border border-amber-200"
-                            }`}
-                        >
-                          {item.isEggless ? "Eggless" : "With Egg"}
-                        </span>
-
-                        {item.offer && (
-                          <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-300 text-amber-900 font-bold">
-                            Offer: {item.offer}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Single Cake Inscription / Remarks for the entire order */}
-              <div className="bg-[#FAF5EE] border border-[#E6DBCE] rounded-xl p-3.5 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs uppercase tracking-wider text-[#5B1E38] flex items-center gap-1.5">
-                    <span>Cake Inscription / Remarks:</span>
-                  </span>
-                  <span className="text-[10px] text-[#7A6B72] font-semibold">Message on Cake</span>
-                </div>
-
-                {(() => {
-                  const inscription =
-                    selectedOrderModal.cakeMessage ||
-                    selectedOrderModal.items?.find((it: any) => it.cakeMessage)?.cakeMessage;
-                  return inscription ? (
-                    <div className="bg-white p-3 rounded-lg border border-[#E6DBCE] text-xs font-semibold italic text-[#802B52] shadow-2xs">
-                      &ldquo;{inscription}&rdquo;
-                    </div>
-                  ) : (
-                    <div className="bg-white/60 p-2.5 rounded-lg border border-[#E6DBCE]/50 text-xs text-[#7A6B72] italic">
-                      No cake inscription requested for this order.
-                    </div>
-                  );
-                })()}
-              </div>
-
-              {/* Customer Texted Remarks & Special Instructions / Delivery Notes */}
-              <div className="bg-[#FAF5EE] border border-[#E6DBCE] rounded-xl p-3.5 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs uppercase tracking-wider text-[#5B1E38] flex items-center gap-1.5">
-                    <span>Customer Remarks &amp; Special Instructions</span>
-                  </span>
-                  <span className="text-[10px] text-[#802B52] font-bold bg-[#FAF0F2] px-2 py-0.5 rounded-full border border-[#802B52]/20">
-                    Delivery Notes / Bakery Requests
-                  </span>
-                </div>
-
-                {(() => {
-                  const notes =
-                    selectedOrderModal.specialInstructions ||
-                    selectedOrderModal.deliveryNotes;
-                  return notes ? (
-                    <div className="bg-white p-3 rounded-lg border border-[#E6DBCE] text-xs text-[#1C0D0A] font-medium whitespace-pre-wrap leading-relaxed shadow-2xs">
-                      {notes}
-                    </div>
-                  ) : (
-                    <div className="bg-white/60 p-2.5 rounded-lg border border-[#E6DBCE]/50 text-xs text-[#7A6B72] italic">
-                      No special instructions or delivery notes were texted by the customer for this order.
-                    </div>
-                  );
-                })()}
-              </div>
-
-              {/* Payment & Amount Summary */}
-              <div className="bg-[#FAF5EE]/40 border border-[#E6DBCE] rounded-xl p-3.5 space-y-1.5">
-                <div className="flex justify-between text-xs text-[#7A6B72]">
-                  <span>Payment Method:</span>
-                  <span className="font-bold text-[#1C0D0A] uppercase">{selectedOrderModal.paymentMethod || "COD"}</span>
-                </div>
-                <div className="flex justify-between text-xs text-[#7A6B72]">
-                  <span>Payment Status:</span>
-                  <span className={`font-bold ${selectedOrderModal.paymentStatus === "PAID" ? "text-emerald-700" : "text-amber-800"}`}>
-                    {selectedOrderModal.paymentStatus || "PENDING"}
-                  </span>
-                </div>
-                <div className="flex justify-between text-xs text-[#7A6B72]">
-                  <span>Subtotal:</span>
-                  <span className="font-semibold text-[#1C0D0A]">₹{selectedOrderModal.subtotal}</span>
-                </div>
-                {Number(selectedOrderModal.deliveryFee || 0) > 0 && (
-                  <div className="flex justify-between text-xs text-[#7A6B72]">
-                    <span>Delivery Fee:</span>
-                    <span className="font-semibold text-[#1C0D0A]">₹{selectedOrderModal.deliveryFee}</span>
+                {selectedOrderModal.customerPhone && (
+                  <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-baseline">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C524E]">
+                      MOBILE NO
+                    </span>
+                    <a
+                      href={`tel:${selectedOrderModal.customerPhone}`}
+                      className="sm:col-span-2 font-bold text-[#1C0D0A] hover:text-[#802B52] hover:underline"
+                    >
+                      {selectedOrderModal.customerPhone}
+                    </a>
                   </div>
                 )}
-                <div className="flex justify-between text-sm sm:text-base font-extrabold text-[#802B52] pt-2 border-t border-[#E6DBCE]">
-                  <span>Total Amount:</span>
-                  <span>₹{selectedOrderModal.totalAmount}</span>
+
+                {selectedOrderModal.customerEmail && (
+                  <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-baseline">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C524E]">
+                      EMAIL ID
+                    </span>
+                    <span className="sm:col-span-2 font-mono text-[13px] text-[#1C0D0A] break-all">
+                      {selectedOrderModal.customerEmail}
+                    </span>
+                  </div>
+                )}
+
+                <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-baseline">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C524E]">
+                    DELIVERY DATE &amp; TIME
+                  </span>
+                  <span className="sm:col-span-2 font-bold text-[#802B52]">
+                    {selectedOrderModal.deliveryDate} · {selectedOrderModal.deliveryTimeSlot}
+                  </span>
+                </div>
+
+                {selectedOrderModal.deliveryPartnerName && (
+                  <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-baseline bg-emerald-50/70 px-3 rounded-lg my-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+                      DELIVERY STATUS
+                    </span>
+                    <div className="sm:col-span-2 space-y-0.5 text-[13px]">
+                      <div className="font-bold text-emerald-800">{selectedOrderModal.status}</div>
+                      <div className="font-semibold text-[#1C0D0A]">
+                        Delivered By: {selectedOrderModal.deliveryPartnerName}
+                        {selectedOrderModal.deliveryPartnerPhone && ` (${selectedOrderModal.deliveryPartnerPhone})`}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-baseline">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C524E]">
+                    PAYMENT METHOD
+                  </span>
+                  <div className="sm:col-span-2 font-bold text-[#1C0D0A]">
+                    {(selectedOrderModal.paymentStatus || "").toUpperCase() === "PAID"
+                      ? `PAID (${selectedOrderModal.paymentMethod || "RAZORPAY"})`
+                      : `NOT PAID (${selectedOrderModal.paymentMethod || "COD"} — Payment Pending)`}
+                    {selectedOrderModal.razorpayPaymentId && (
+                      <span className="block font-mono text-xs font-semibold text-[#5C524E] mt-0.5">
+                        Txn ID: {selectedOrderModal.razorpayPaymentId}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {selectedOrderModal.deliveryOtp && (
+                  <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-baseline">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C524E]">
+                      DOORSTEP OTP
+                    </span>
+                    <span className="sm:col-span-2 font-mono font-bold text-[#802B52]">
+                      {selectedOrderModal.deliveryOtp} {selectedOrderModal.deliveryOtpVerified && "✓"}
+                    </span>
+                  </div>
+                )}
+
+                <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-baseline">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C524E]">
+                    PRICE
+                  </span>
+                  <span className="sm:col-span-2 font-extrabold text-base text-[#1C0D0A]">
+                    ₹{Number(selectedOrderModal.totalAmount || 0).toLocaleString("en-IN")}
+                    {Number(selectedOrderModal.taxAmount || 0) > 0 && (
+                      <span className="text-xs font-medium text-[#5C524E] ml-2">
+                        (Incl. ₹{Number(selectedOrderModal.taxAmount).toLocaleString("en-IN")} GST)
+                      </span>
+                    )}
+                  </span>
+                </div>
+
+                <div className="py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 items-baseline">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C524E]">
+                    ADDRESS
+                  </span>
+                  <span className="sm:col-span-2 text-[13px] font-medium text-[#1C0D0A] leading-relaxed">
+                    {selectedOrderModal.streetAddress}, {selectedOrderModal.city}, Pincode: {selectedOrderModal.pincode}
+                  </span>
+                </div>
+              </div>
+
+              {/* PRODUCTS & CAKE SPECIFICATIONS */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#5C524E]">
+                    PRODUCTS &amp; CAKE SPECIFICATIONS
+                  </h4>
+                  <span className="text-xs font-bold text-[#802B52]">
+                    {selectedOrderModal.items?.reduce(
+                      (sum: number, it: any) => sum + (Number(it.quantity) || 1),
+                      0
+                    ) || 0}{" "}
+                    Item(s)
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {selectedOrderModal.items?.map((item: any, idx: number) => {
+                    const qty = Number(item.quantity) || 1;
+                    const unit = Number(item.unitPrice) || 0;
+                    const line = Number(item.lineTotal) || unit * qty;
+                    const name = item.productName || item.name || "Bakery Item";
+                    const variant = item.variantName || item.weight || "Standard";
+                    const isEggless = Boolean(item.isEggless);
+                    const cakeMsg =
+                      item.cakeMessage || selectedOrderModal.cakeMessage || "None";
+                    const chefNotes =
+                      selectedOrderModal.specialInstructions ||
+                      selectedOrderModal.deliveryNotes ||
+                      "None";
+
+                    return (
+                      <div
+                        key={idx}
+                        className="bg-[#FAF5EE]/70 border border-[#E6DBCE] rounded-xl p-4 space-y-3"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <h5 className="font-bold text-base text-[#1C0D0A]">
+                            {name}
+                          </h5>
+                          <div className="text-right shrink-0">
+                            <span className="font-bold text-sm text-[#802B52]">
+                              ₹{line.toLocaleString("en-IN")}
+                            </span>
+                            {unit > 0 && (
+                              <span className="block text-[11px] text-[#5C524E]">
+                                ₹{unit.toLocaleString("en-IN")} × {qty}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[13px] pb-2.5 border-b border-[#E6DBCE]/80">
+                          <div>
+                            <span className="font-bold text-[#1C0D0A]">Weight / Size: </span>
+                            <span className="text-[#4A3732]">{variant}</span>
+                          </div>
+                          <div>
+                            <span className="font-bold text-[#1C0D0A]">Quantity: </span>
+                            <span className="text-[#4A3732]">{qty} unit(s)</span>
+                          </div>
+                          <div>
+                            <span className="font-bold text-[#1C0D0A]">Dietary: </span>
+                            <span className={`font-semibold ${isEggless ? "text-emerald-700" : "text-[#4A3732]"}`}>
+                              {isEggless ? "Eggless" : "Contains Egg"}
+                            </span>
+                          </div>
+                        </div>
+
+                        {item.offer && (
+                          <div className="text-xs font-bold text-[#802B52] bg-[#FAF0F2] border border-[#802B52]/20 px-2.5 py-1 rounded-md inline-block">
+                            Offer: {item.offer}
+                          </div>
+                        )}
+
+                        <div className="space-y-1.5">
+                          <div className="text-xs font-bold text-[#802B52]">
+                            Message to Write on Cake:
+                          </div>
+                          <div className="bg-white border border-[#E6DBCE] rounded-lg px-3 py-2 text-[13px] text-[#1C0D0A]">
+                            {cakeMsg}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="text-xs font-bold text-[#802B52]">
+                            Chef Instructions / Notes:
+                          </div>
+                          <div className="bg-white border border-[#E6DBCE] rounded-lg px-3 py-2 text-[13px] text-[#1C0D0A]">
+                            {chefNotes}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -3933,13 +3889,23 @@ export default function AdminPage() {
                   )
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedOrderModal(null)}
-                className="px-5 py-2 rounded-xl bg-[#802B52] hover:bg-[#962854] text-white text-xs font-bold transition-colors shadow-sm cursor-pointer"
-              >
-                Close
-              </button>
+              <div className="flex items-center gap-2">
+                <a
+                  href={`/api/orders/${encodeURIComponent(selectedOrderModal.orderNumber)}/invoice`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-xl border border-[#D6C5B8] bg-white hover:bg-[#FAF5EE] text-[#1C0D0A] text-xs font-bold uppercase tracking-wider transition-colors"
+                >
+                  INVOICE (PDF)
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrderModal(null)}
+                  className="px-5 py-2 rounded-xl bg-[#802B52] hover:bg-[#962854] text-white text-xs font-bold transition-colors shadow-sm cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -3988,17 +3954,27 @@ export default function AdminPage() {
                   </p>
                 </div>
               ) : (
-                <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 text-emerald-950">
-                  <div className="flex justify-between font-bold text-sm text-emerald-900 mb-1">
-                    <span>Prepaid Online (Razorpay / GPAY)</span>
-                    <span className="text-emerald-700 font-extrabold">₹{cancellingOrder.totalAmount}</span>
+                <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 text-[#2D2327] space-y-1.5">
+                  <div className="flex justify-between items-center font-bold text-sm text-[#1C0D0A]">
+                    <span>Online Payment (Razorpay)</span>
+                    <span className="text-[#802B52] font-extrabold">₹{cancellingOrder.totalAmount}</span>
                   </div>
-                  <p className="text-[11.5px] text-emerald-800 leading-relaxed">
-                    ⚡ <strong>Automated Refund:</strong> Full refund of <strong>₹{cancellingOrder.totalAmount}</strong> will be initiated via Razorpay to the customer&apos;s original payment method.
+                  {cancellingOrder.razorpayPaymentId && (
+                    <div className="flex items-center justify-between text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-gray-200">
+                      <span className="text-[#5C524E] font-semibold">Payment ID:</span>
+                      <span className="font-mono font-bold text-[#1C0D0A]">{cancellingOrder.razorpayPaymentId}</span>
+                    </div>
+                  )}
+                  <p className="text-[11.5px] text-[#5C524E] leading-relaxed">
+                    ℹ️ Cancelling will mark this order as cancelled and notify the customer via email with your reason (no Razorpay refund will be triggered).
                   </p>
-                  <p className="text-[11px] text-emerald-700 mt-1 font-semibold">
-                    ⏱️ The customer will receive an official cancellation email specifying that funds will be credited within <strong>5 to 7 business days</strong>.
-                  </p>
+                </div>
+              )}
+
+              {cancelError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11.5px] font-semibold flex items-start gap-2">
+                  <span className="material-symbols-outlined text-base text-rose-600 shrink-0">error</span>
+                  <span>{cancelError}</span>
                 </div>
               )}
 
@@ -4043,7 +4019,7 @@ export default function AdminPage() {
               <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-[11px] text-amber-900 flex items-start gap-2">
                 <span className="material-symbols-outlined text-base text-amber-700 shrink-0">mail</span>
                 <span>
-                  A formal cancellation receipt will be sent directly to <strong>{cancellingOrder.customerEmail || "the customer"}</strong> with this reason{!isCodOrder(cancellingOrder) && " and 5-7 days refund timeline"}.
+                  A cancellation notice will be sent directly to <strong>{cancellingOrder.customerEmail || "the customer"}</strong> with this reason.
                 </span>
               </div>
             </div>
@@ -4079,6 +4055,39 @@ export default function AdminPage() {
             </div>
           </div>
         </div>
+      )}
+      {/* CANCELLATION RECEIPT TOAST */}
+      {cancelBanner && (
+        <div className="fixed bottom-4 right-4 z-50 max-w-md bg-white border border-emerald-300 shadow-2xl rounded-2xl p-4 flex items-start gap-3 animate-fadeIn">
+          <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+            <span className="material-symbols-outlined text-lg">check_circle</span>
+          </div>
+          <div className="flex-1 text-xs space-y-1">
+            <div className="font-bold text-[#1C0D0A]">
+              Order #{cancelBanner.orderNumber} Cancelled
+            </div>
+            <p className="text-[#5C524E] leading-relaxed">{cancelBanner.message}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCancelBanner(null)}
+            className="text-[#7A6B72] hover:text-[#1C0D0A] font-bold text-xs cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+      {adminUser && (
+        <AdminOrdersRealtime
+          onOrderEvent={() => {
+            if (loadedTabsRef.current.has("orders")) {
+              fetchOrders(ordersDateFilter, activeSearchQuery);
+            }
+            if (loadedTabsRef.current.has("sales")) {
+              fetchSalesOrders(salesDateFilter);
+            }
+          }}
+        />
       )}
     </div>
   );

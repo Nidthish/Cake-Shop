@@ -107,7 +107,7 @@ export async function GET(req: NextRequest) {
               ))
             )
           GROUP BY o.id, p.id
-          ORDER BY o.created_at DESC
+          ORDER BY (CASE WHEN o.status = 'CANCELLED' THEN 1 ELSE 0 END) ASC, o.created_at DESC
           LIMIT ${limit}
         `;
 
@@ -286,12 +286,19 @@ export async function GET(req: NextRequest) {
     );
     const pendingCodAmount = pendingCodOrders.reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0);
 
+    const sortedPrisma = [...formattedPrisma].sort((a, b) => {
+      const aCancelled = a.status === "CANCELLED" ? 1 : 0;
+      const bCancelled = b.status === "CANCELLED" ? 1 : 0;
+      if (aCancelled !== bCancelled) return aCancelled - bCancelled;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+
     return NextResponse.json({
       success: true,
-      count: formattedPrisma.length,
+      count: sortedPrisma.length,
       filter: dateFilter,
       search: searchParam,
-      orders: formattedPrisma,
+      orders: sortedPrisma,
       stats: {
         totalRevenue,
         totalCount: formattedPrisma.length,

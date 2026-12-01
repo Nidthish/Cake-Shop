@@ -4,12 +4,17 @@
 
 import Link from "next/link";
 import type { Product } from "@/types";
-import { getMinimumPrice, isInquiryOnlyCategory } from "@/lib/products";
+import {
+  getMinimumPrice,
+  isInquiryOnlyCategory,
+  isSizeButtonHiddenCategory,
+} from "@/lib/products";
 import { getProductCardImage, getDummyFallbackImage } from "@/lib/dummy-images";
 
 export default function HomeCategoryCard({ product }: { product: Product }) {
   const cardImage = getProductCardImage(product);
   const inquiryOnly = isInquiryOnlyCategory(product.category);
+  const hideSizeButton = isSizeButtonHiddenCategory(product.category);
   const minPrice = inquiryOnly ? 0 : getMinimumPrice(product);
   const minVariant =
     product.variants?.find((v) => v.price === minPrice) || product.variants?.[0];
@@ -60,9 +65,11 @@ export default function HomeCategoryCard({ product }: { product: Product }) {
               </span>
             </div>
 
-            <span className="bg-[#A71349] group-hover:bg-[#86103B] text-white text-[10.5px] sm:text-xs font-semibold px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-[6px] sm:rounded-[8px] transition-colors shrink-0">
-              Choose size
-            </span>
+            {!hideSizeButton && (
+              <span className="bg-[#A71349] group-hover:bg-[#86103B] text-white text-[10.5px] sm:text-xs font-semibold px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-[6px] sm:rounded-[8px] transition-colors shrink-0">
+                Choose size
+              </span>
+            )}
           </div>
         )}
       </div>

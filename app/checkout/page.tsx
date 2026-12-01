@@ -249,7 +249,8 @@ export default function CheckoutPage() {
         if (data.success && data.orderId) {
           clearCart();
           showToast("Order placed successfully! Confirmation invoice dispatched.", "success");
-          router.push(`/order/success?orderId=${data.orderId}`);
+          const tok = data.accessToken ? `&token=${encodeURIComponent(data.accessToken)}` : "";
+          router.push(`/order/success?orderId=${data.orderId}${tok}`);
         } else {
           showToast(data.error || "Could not place order. Please check your details.", "error");
           setSubmitting(false);
@@ -262,7 +263,9 @@ export default function CheckoutPage() {
     }
 
     // OPTION 2: ONLINE PAYMENT VIA RAZORPAY
-    if (!scriptReady || typeof window === "undefined" || !window.Razorpay) {
+    const isRazorpayLoaded =
+      scriptReady || (typeof window !== "undefined" && Boolean(window.Razorpay));
+    if (!isRazorpayLoaded || typeof window === "undefined" || !window.Razorpay) {
       showToast("Payment gateway is initializing, please try again in a moment.", "error");
       setSubmitting(false);
       return;
@@ -299,8 +302,26 @@ export default function CheckoutPage() {
         return;
       }
 
+      const rzpKey = data.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+      if (!rzpKey) {
+        showToast("Razorpay public key is missing. Please contact support.", "error");
+        setSubmitting(false);
+        return;
+      }
+
+      const accessToken = data.accessToken || "";
+      try {
+        localStorage.setItem(
+          "lollipop_pending_payment",
+          JSON.stringify({ orderId: data.orderId, accessToken, createdAt: Date.now() })
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+      const tokenParam = accessToken ? `&token=${encodeURIComponent(accessToken)}` : "";
+
       const rzp = new window.Razorpay({
-        key: data.keyId,
+        key: rzpKey,
         amount: data.amount,
         currency: data.currency,
         name: "Lollipop Cake Shop",
@@ -322,14 +343,27 @@ export default function CheckoutPage() {
             });
             const verifyData = await verifyRes.json();
             if (verifyData.success) {
+              try {
+                localStorage.removeItem("lollipop_pending_payment");
+              } catch {}
               clearCart();
               showToast("Payment verified & order confirmed!", "success");
-              router.push(`/order/success?orderId=${data.orderId}`);
+              const payParam = response.razorpay_payment_id
+                ? `&paymentId=${encodeURIComponent(response.razorpay_payment_id)}`
+                : "";
+              router.push(`/order/success?orderId=${data.orderId}${tokenParam}${payParam}`);
+            } else if (verifyData.pending || verifyRes.status === 202) {
+              showToast("Payment verification in progress. Please do not pay again.", "info");
+              router.push(`/order/success?orderId=${data.orderId}${tokenParam}`);
             } else {
-              router.push(`/order/failed?orderId=${data.orderId}`);
+              showToast(verifyData.error || "Payment verification failed.", "error");
+              setSubmitting(false);
+              router.push(`/order/failed?orderId=${data.orderId}${tokenParam}`);
             }
           } catch {
-            router.push(`/order/failed?orderId=${data.orderId}`);
+            showToast("Payment verification in progress. Checking status...", "info");
+            setSubmitting(false);
+            router.push(`/order/success?orderId=${data.orderId}${tokenParam}`);
           }
         },
         modal: {
@@ -340,14 +374,16 @@ export default function CheckoutPage() {
         },
       });
 
-      rzp.on("payment.failed", () => {
-        router.push(`/order/failed?orderId=${data.orderId}`);
+      rzp.on("payment.failed", (resp: unknown) => {
+        setSubmitting(false);
+        const desc = (resp as { error?: { description?: string } })?.error?.description;
+        showToast(desc || "Payment failed. Please try again.", "error");
+        router.push(`/order/failed?orderId=${data.orderId}${tokenParam}`);
       });
 
       rzp.open();
     } catch {
       showToast("Something went wrong with online payment. Try Cash on Delivery.", "error");
-    } finally {
       setSubmitting(false);
     }
   }
